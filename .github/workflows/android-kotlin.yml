@@ -21,13 +21,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
 
-      - uses: android-actions/setup-android@v3
-
+      # Runner GitHub sudah membawa Android SDK; platform yang kurang diunduh Gradle.
       - name: Tes dan lint
         working-directory: apps/android
         run: ./gradlew :engine:test :app:testDebugUnitTest :app:lintRelease --console=plain
