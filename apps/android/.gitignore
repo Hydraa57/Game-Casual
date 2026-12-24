@@ -1,0 +1,12 @@
+.gradle/
+.kotlin/
+build/
+local.properties
+captures/
+# Kunci rilis tidak boleh masuk repo publik ini.
+keystore.properties
+*.jks
+*.keystore
+*.p12
+*.apk
+*.aab

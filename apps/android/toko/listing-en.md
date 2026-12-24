@@ -1,0 +1,52 @@
+# Play Store text: English
+
+Add this as a translation: **English (United States)**.
+
+## App name (max 30)
+
+```
+Pixel Matrix
+```
+
+## Short description (max 80)
+
+```
+Tap the right color before it fades. Play solo, on one phone, or online.
+```
+
+## Full description (max 4,000)
+
+```
+Colored pixels pop up and fade away on an 8×8 board. You have one job: tap the color it asks for. Easy enough, until the target changes on you.
+
+Every 5 correct taps in a row raise your score multiplier. One wrong tap and the combo is gone. Higher levels bring bombs, two targets at once, a board that shuffles itself, and targets written as words in the wrong ink.
+
+GAME MODES
+• Classic: keep going until you run out of lives
+• Daily: 90 seconds on one board that is the same for everyone, new every day
+• Blitz 60: sixty seconds, no lives, all score
+• Duel: two players, two boards, one phone
+• Play together: 2 to 8 players online on the same board, with teams and bots
+
+THINGS TO COLLECT
+• 5 pixel shapes: Candy, Retro, Crystal, Marble, Neon
+• 6 color themes
+• New missions every day
+• 15 achievements
+• Stats and a chart of your scores
+
+EASY TO LIVE WITH
+• Every mode except Play together works offline
+• Each color has its own symbol, which helps if colors are hard to tell apart
+• Vibration, music, and sound effects can be adjusted or turned off
+• A setting to reduce motion on screen
+• English and Indonesian
+
+No ads, no purchases, no account.
+```
+
+## What's new (max 500)
+
+```
+First release. Have fun!
+```

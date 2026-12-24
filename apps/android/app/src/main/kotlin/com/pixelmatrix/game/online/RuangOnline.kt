@@ -1,0 +1,497 @@
+package com.pixelmatrix.game.online
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import com.pixelmatrix.engine.ChaosModifier
+import com.pixelmatrix.engine.Pixel
+import com.pixelmatrix.engine.PixelColor
+import com.pixelmatrix.engine.PixelKind
+import com.pixelmatrix.engine.Rules
+import com.pixelmatrix.engine.comboMultiplier
+import com.pixelmatrix.engine.remainingRatio
+import com.pixelmatrix.game.Alat
+import com.pixelmatrix.game.data.HasilRonde
+import com.pixelmatrix.game.data.Mode
+import com.pixelmatrix.game.data.Pencatat
+import com.pixelmatrix.game.data.Ronde
+import com.pixelmatrix.game.data.hariIni
+import com.pixelmatrix.game.gambar.PolaPapan
+import com.pixelmatrix.game.gambar.argb
+import com.pixelmatrix.game.gambar.warnaPercik
+import com.pixelmatrix.game.papan.EfekPapan
+import com.pixelmatrix.game.papan.SumberPapan
+import com.pixelmatrix.game.papan.UbinPapan
+import com.pixelmatrix.game.solo.Hud
+import com.pixelmatrix.game.suara.Efek
+import com.pixelmatrix.game.suara.Getaran
+import com.pixelmatrix.game.suara.Suasana
+import kotlin.math.ceil
+import kotlin.math.min
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.decodeFromJsonElement
+import kotlinx.serialization.json.put
+import kotlinx.serialization.json.putJsonObject
+
+enum class Sambungan { MENYAMBUNG, TERSAMBUNG, PUTUS }
+
+/** Keadaan match selain papannya, untuk digambar HUD. */
+data class KeadaanMatch(
+    val hud: Hud = Hud(),
+    val sisaMs: Double = 0.0,
+    val target: Int = 0,
+    val majuLevel: Float = 0f,
+    val papanSkor: List<BarisSkor> = emptyList(),
+    val tim: List<SkorTim> = emptyList(),
+    val suddenDeath: Boolean = false,
+    val bekuMs: Double = 0.0,
+    val tereliminasi: Boolean = false,
+)
+
+/**
+ * Satu kunjungan ke main bareng: koneksi, lobby, dan match.
+ *
+ * Semua keputusan (siapa dapat pixel, skor, nyawa) milik server. Kelas ini
+ * hanya mengirim ketukan dan menggambar apa yang dikabarkan balik, jadi pemain
+ * Android, web, dan bot bisa berebut papan yang sama.
+ */
+class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.Pendengar, SumberPapan {
+    private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
+
+    var sambungan by mutableStateOf(Sambungan.MENYAMBUNG)
+        private set
+    var room by mutableStateOf<KeadaanRoom?>(null)
+        private set
+    var saya by mutableStateOf<String?>(null)
+        private set
+    var galat by mutableStateOf<String?>(null)
+    var sibuk by mutableStateOf(false)
+        private set
+    /** Server mengabari akan mulai ulang; sebentar lagi tersambung sendiri. */
+    var diperbarui by mutableStateOf(false)
+        private set
+    var match by mutableStateOf<KeadaanMatch?>(null)
+        private set
+    var hasil by mutableStateOf<HasilMatch?>(null)
+        private set
+    var hasilRonde by mutableStateOf<HasilRonde?>(null)
+        private set
+
+    private var kunciSesi: String? = null
+    private var jam = 0.0
+    private var daftar: List<Pixel> = emptyList()
+    private var gridSize = 8
+    val frame = mutableLongStateOf(0L)
+    var efek by mutableStateOf(EfekPapan(8).apply { kurangiGerak = alat.kurangiGerak })
+        private set
+    val ubin = UbinPapan(alat.gudang.setelan.kulit)
+    private var tahanSampai = 0.0
+    private var benar = 0
+    private var salahnya = 0
+    private var emas = 0
+    private var nyawa = 0
+    private var bomnya = 0
+    private var levelAkhir = 1
+    private var detikLalu = 99
+
+    val isHost: Boolean get() = room?.hostId == saya && saya != null
+
+    init { soket.pendengar = this }
+
+    fun buka() = soket.buka()
+
+    fun tutup() {
+        if (room != null) soket.kirim("room:leave")
+        kunciSesi = null
+        soket.tutup()
+    }
+
+    // ------------------------------------------------------- SumberPapan
+
+    override val ukuran: Int get() = gridSize
+    override val pixels: List<Pixel> get() = daftar
+    override fun umur(p: Pixel) = (jam - p.spawnedAtMs).toFloat()
+    // Pixel yang umurnya sudah habis tetap ditampilkan tipis sampai server
+    // bilang ia hilang: yang berhak menghapusnya cuma server.
+    override fun sisa(p: Pixel) = remainingRatio(p, jam).toFloat()
+    override fun sembunyikanSimbol(p: Pixel) = p.kind == PixelKind.NORMAL && match?.hud?.chaos == ChaosModifier.BLACKOUT
+
+    fun maju(dtMs: Float) {
+        val dt = min(dtMs, 250f)
+        jam += dt
+        efek.maju(min(dt, 100f) / 1000f)
+        frame.longValue++
+    }
+
+    // ---------------------------------------------------------- perintah
+
+    private fun minta(nama: String, isi: JsonElement?, onSukses: (JsonElement) -> Unit = {}) {
+        sibuk = true
+        galat = null
+        soket.kirim(nama, isi) { jawab ->
+            sibuk = false
+            val b = jawab?.let { runCatching { json.decodeFromJsonElement<Balasan>(it) }.getOrNull() }
+            when {
+                b == null -> galat = "TIMEOUT"
+                b.ok -> onSukses(b.data ?: JsonNull)
+                else -> galat = b.error?.code ?: "UNKNOWN"
+            }
+        }
+    }
+
+    private fun diterima(data: JsonElement, sambungUlang: Boolean = false) {
+        val m = json.decodeFromJsonElement<Masuk>(data)
+        kunciSesi = m.sessionKey
+        saya = m.playerId
+        room = m.roomState
+        if (!sambungUlang) { match = null; hasil = null }
+    }
+
+    fun buatRoom(nama: String, avatar: String, setelan: SetelanRoom? = null, sesudah: () -> Unit = {}) = minta(
+        "room:create",
+        buildJsonObject {
+            put("nickname", nama); put("avatar", avatar)
+            if (setelan != null) putJsonObject("settings") {
+                put("maxPlayers", setelan.maxPlayers); put("targetScore", setelan.targetScore); put("timeLimitSec", setelan.timeLimitSec)
+            }
+        },
+    ) { diterima(it); sesudah() }
+
+    fun gabung(kode: String, nama: String, avatar: String) = minta(
+        "room:join", buildJsonObject { put("roomCode", kode); put("nickname", nama); put("avatar", avatar) },
+    ) { diterima(it) }
+
+    fun keluarRoom() {
+        soket.kirim("room:leave")
+        kunciSesi = null
+        room = null; saya = null; match = null; hasil = null; galat = null
+        alat.suara.irama(0, 0.0)
+        alat.suara.suasana(Suasana.MENU)
+    }
+
+    fun siap(ya: Boolean) = soket.kirim("player:ready", buildJsonObject { put("ready", ya) })
+    fun tambahBot(tingkat: String, sesudah: () -> Unit = {}) = minta("room:addBot", buildJsonObject { put("difficulty", tingkat) }) { sesudah() }
+    fun buangBot(id: String) = minta("room:removeBot", buildJsonObject { put("botId", id) })
+    fun pindahTim(tim: String) = minta("room:setTeam", buildJsonObject { put("team", tim) })
+
+    fun ubahSetelan(s: SetelanRoom) = minta(
+        "room:updateSettings",
+        buildJsonObject {
+            putJsonObject("settings") {
+                put("maxPlayers", s.maxPlayers); put("targetScore", s.targetScore); put("timeLimitSec", s.timeLimitSec); put("teamMode", s.teamMode)
+            }
+        },
+    )
+
+    /** Host otomatis siap saat menekan mulai: menekan dua tombol untuk satu niat itu sia-sia. */
+    fun mulai() { siap(true); minta("game:start", null) }
+
+    fun kembaliKeLobby() {
+        hasil = null
+        match = null
+        soket.kirim("room:backToLobby")
+        alat.suara.irama(0, 0.0)
+        alat.suara.suasana(Suasana.MENU)
+    }
+
+    /** Jalan pintas: buat room, isi satu bot, langsung mulai. */
+    fun lawanBot(nama: String, avatar: String, tingkat: String) =
+        buatRoom(nama, avatar, SetelanRoom(2, 1000, 180)) { tambahBot(tingkat) { mulai() } }
+
+    fun sentuh(baris: Int, kolom: Int) {
+        val m = match ?: return
+        if (jam < tahanSampai || m.bekuMs > 0 || m.tereliminasi) return
+        val p = daftar.find { it.cell.row == baris && it.cell.col == kolom }
+        if (p == null) { efek.riak(kolom + 0.5f, baris + 0.5f, -1, 0.16f); return }
+        soket.kirim("game:click", buildJsonObject { put("pixelId", p.id); put("clientTs", System.currentTimeMillis()) })
+    }
+
+    // ---------------------------------------------------------- koneksi
+
+    override fun tersambung() {
+        sambungan = Sambungan.TERSAMBUNG
+        diperbarui = false
+        val kunci = kunciSesi ?: return
+        soket.kirim("room:reconnect", buildJsonObject { put("sessionKey", kunci) }) { jawab ->
+            val b = jawab?.let { runCatching { json.decodeFromJsonElement<Balasan>(it) }.getOrNull() }
+            if (b?.ok == true && b.data != null) {
+                diterima(b.data, sambungUlang = true)
+                if (room?.status == "playing" || room?.status == "countdown") susulkan()
+            } else {
+                // Kursinya sudah hangus (terlalu lama putus, atau servernya mulai ulang).
+                kunciSesi = null
+                room = null; match = null; hasil = null
+                galat = "SEAT_LOST"
+                alat.suara.suasana(Suasana.MENU)
+            }
+        }
+    }
+
+    private fun susulkan() = soket.kirim("game:requestResync") { jawab ->
+        val b = jawab?.let { runCatching { json.decodeFromJsonElement<Balasan>(it) }.getOrNull() }
+        val data = b?.data?.takeIf { b.ok && it !is JsonNull } ?: return@kirim
+        val s = json.decodeFromJsonElement<Susulan>(data)
+        pasangPapan(s.gridSize)
+        daftar = s.pixels.map { it.ke(jam) }
+        val lama = match ?: KeadaanMatch(target = room?.settings?.targetScore ?: 0)
+        match = lama.copy(
+            hud = lama.hud.copy(target = warna(s.targetColors), tinta = s.stroopInk?.let(::warna), level = s.level, chaos = ChaosModifier.of(s.chaos)),
+            sisaMs = s.remainingMs ?: lama.sisaMs, suddenDeath = s.suddenDeath,
+        )
+        terapkanSkor(s.scoreboard, s.teams)
+    }
+
+    override fun terputus() {
+        sambungan = if (kunciSesi != null || sambungan == Sambungan.TERSAMBUNG) Sambungan.PUTUS else Sambungan.MENYAMBUNG
+        sibuk = false
+    }
+
+    private inline fun <reified T> baca(isi: JsonElement?): T = json.decodeFromJsonElement(isi ?: JsonNull)
+
+    override fun kejadian(nama: String, isi: JsonElement?, balas: ((JsonElement?) -> Unit)?) {
+        // Server yang mengukur ping; balas dulu, baru kerjakan yang lain.
+        if (nama == "net:ping") { balas?.invoke(null); return }
+        try {
+            tangani(nama, isi)
+        } catch (e: Exception) {
+            // Satu pesan yang bentuknya tidak dikenal tidak boleh mematikan match.
+            println("PixelMatrix: pesan $nama dilewati (${e.message})")
+        }
+    }
+
+    private fun tangani(nama: String, isi: JsonElement?) {
+        when (nama) {
+            "room:state" -> {
+                room = baca(isi)
+                if (room?.status == "waiting" && hasil == null) match = null
+            }
+            "server:shutdown" -> diperbarui = true
+            "error" -> galat = baca<Galat>(isi).code
+            "game:countdown" -> hitungMundur(baca<HitungMundur>(isi).seconds)
+            "game:started" -> mulaiMatch(baca(isi))
+            "game:pixelSpawned" -> daftar = daftar + baca<PixelMuncul>(isi).pixel.ke(jam)
+            "game:pixelExpired" -> {
+                val id = baca<PixelPudar>(isi).pixelId
+                daftar.find { it.id == id }?.let { p ->
+                    efek.pudar(p.cell, ubin.ambil(p, true), false)
+                    daftar = daftar - p
+                }
+            }
+            "game:pixelClaimed" -> direbut(baca(isi))
+            "game:clickRejected" -> ditolak(baca(isi))
+            "game:bombHit" -> kenaBom(baca(isi))
+            "game:targetChanged" -> {
+                val g = baca<GantiTarget>(isi)
+                val w = warna(g.colors)
+                ubahHud { it.copy(target = w, tinta = g.stroopInk?.let(::warna), targetSegera = false) }
+                efek.gantiTarget(w.first().argb)
+                alat.suara.main(Efek.GANTI_TARGET, keras = 0.8f)
+            }
+            "game:boardShuffled" -> {
+                val lama = daftar.associateBy { it.id }
+                daftar = baca<PapanAcak>(isi).pixels.map { p -> lama[p.id]?.copy(cell = p.cell.ke()) ?: p.ke(jam) }
+                alat.suara.main(Efek.ACAK, keras = 0.7f)
+            }
+            "game:tick" -> detak(baca(isi))
+            "game:suddenDeath" -> {
+                match = match?.copy(suddenDeath = true)
+                daftar = emptyList()
+                efek.guncangkan(0.3f)
+                alat.suara.main(Efek.DEMAM)
+            }
+            "game:eliminated" -> {
+                match = match?.copy(tereliminasi = true)
+                alat.suara.main(Efek.TAMAT)
+                alat.getar.rasakan(Getaran.BOM)
+            }
+            "game:ended" -> tamat(baca(isi))
+        }
+    }
+
+    // ------------------------------------------------------------- match
+
+    private fun warna(id: List<String>): List<PixelColor> = id.mapNotNull(PixelColor::of).ifEmpty { listOf(PixelColor.RED) }
+
+    private inline fun ubahHud(f: (Hud) -> Hud) { match?.let { match = it.copy(hud = f(it.hud)) } }
+
+    private fun pasangPapan(n: Int) {
+        if (n == gridSize) return
+        gridSize = n
+        efek = EfekPapan(n).apply { kurangiGerak = alat.kurangiGerak }
+    }
+
+    private fun hitungMundur(detik: Int) {
+        if (match == null || hasil != null) {
+            hasil = null
+            efek.bersihkan()
+            daftar = emptyList()
+            match = KeadaanMatch(target = room?.settings?.targetScore ?: 0, sisaMs = (room?.settings?.timeLimitSec ?: 0) * 1000.0)
+            alat.suara.suasana(Suasana.MAIN)
+        }
+        PolaPapan.hitungMundur(detik)?.let { efek.tampilkan(it, 0xFFFFD23F.toInt(), 0.85f) }
+        alat.suara.main(if (detik == 0) Efek.MULAI else Efek.HITUNG)
+        alat.getar.rasakan(Getaran.TIPIS)
+    }
+
+    private fun mulaiMatch(m: MulaiMatch) {
+        pasangPapan(m.gridSize)
+        efek.bersihkan()
+        daftar = emptyList()
+        hasil = null
+        hasilRonde = null
+        tahanSampai = 0.0
+        benar = 0; salahnya = 0; emas = 0; nyawa = 0; bomnya = 0; levelAkhir = m.level; detikLalu = 99
+        match = KeadaanMatch(
+            hud = Hud(target = warna(m.targetColors), level = m.level, nyawa = Rules.MP_STARTING_LIVES),
+            sisaMs = m.timeLimitSec * 1000.0,
+            target = m.targetScore,
+        )
+        efek.tampilkan(PolaPapan.MULAI, 0xFF63C74D.toInt(), 0.5f)
+        alat.suara.suasana(Suasana.MAIN)
+        alat.suara.main(Efek.MULAI)
+    }
+
+    private fun direbut(e: PixelDirebut) {
+        val p = daftar.find { it.id == e.pixelId }
+        daftar = daftar.filter { it.id != e.pixelId }
+        val aku = e.byPlayerId == saya
+        val jenis = PixelKind.of(e.kind)
+        val w = p?.color ?: match?.hud?.target?.first() ?: PixelColor.RED
+        val sel = e.cell.ke()
+        efek.klaim(sel, warnaPercik(w, jenis), if (aku) e.points else 0, if (aku) e.combo else 0, jenis == PixelKind.GOLD && aku, p?.let { ubin.ambil(it, true) }, aku)
+        room?.players?.find { it.id == e.byPlayerId }?.let { efek.capAvatar(avatar(it.avatar), sel, aku) }
+        val geser = (sel.col + 0.5f) / gridSize * 1.4f - 0.7f
+        if (!aku) { alat.suara.main(Efek.REBUT_LAWAN, keras = 0.7f, geser = geser); return }
+        benar++
+        when (jenis) {
+            PixelKind.GOLD -> { emas++; alat.suara.main(Efek.EMAS, geser = geser); alat.getar.rasakan(Getaran.HADIAH) }
+            PixelKind.LIFE -> { nyawa++; alat.suara.main(Efek.NYAWA, geser = geser); alat.getar.rasakan(Getaran.HADIAH) }
+            else -> { alat.suara.benar(e.combo, geser); alat.getar.rasakan(Getaran.BENAR, min(1f, e.combo / 15f)) }
+        }
+        if (e.combo > 0 && e.combo % 5 == 0) efek.melayang("COMBO ${e.combo}", gridSize / 2f, gridSize * 0.3f, 0xFFFFE27A.toInt(), 0.92f, 0.95f)
+        ubahHud { it.copy(skor = e.score, combo = e.combo, kali = comboMultiplier(e.combo)) }
+        iramakan()
+    }
+
+    private fun ditolak(e: KlikDitolak) {
+        // "Keduluan" bukan salah pemain, jadi tidak ada efek apa pun.
+        if (e.reason != "wrongColor") return
+        salahnya++
+        tahanSampai = jam + 500
+        daftar.find { it.id == e.pixelId }?.let { efek.salah(it.id, it.cell) }
+        ubahHud { it.copy(combo = 0, kali = 1.0) }
+        alat.suara.main(Efek.SALAH)
+        alat.getar.rasakan(Getaran.SALAH)
+        iramakan()
+    }
+
+    private fun kenaBom(e: KenaBom) {
+        val p = daftar.find { it.id == e.pixelId }
+        daftar = daftar.filter { it.id != e.pixelId }
+        if (e.byPlayerId == saya) {
+            bomnya++
+            p?.let { efek.bom(it.cell) }
+            ubahHud { it.copy(combo = 0, kali = 1.0, nyawa = e.livesLeft ?: it.nyawa) }
+            alat.suara.main(Efek.BOM)
+            alat.getar.rasakan(Getaran.BOM)
+            iramakan()
+        } else if (p != null) {
+            efek.pudar(p.cell, ubin.ambil(p, true), false)
+        }
+    }
+
+    private fun terapkanSkor(skor: List<BarisSkor>, tim: List<SkorTim>) {
+        val m = match ?: return
+        val aku = skor.find { it.playerId == saya }
+        val timku = tim.find { it.team == aku?.team }
+        val beku = timku?.frozenMs ?: aku?.frozenMs ?: 0.0
+        if (beku > 0 && m.bekuMs <= 0) { alat.suara.main(Efek.BEKU); alat.getar.rasakan(Getaran.BOM) }
+        match = m.copy(
+            papanSkor = skor.sortedWith(compareBy<BarisSkor> { it.eliminated }.thenByDescending { it.score }),
+            tim = tim,
+            bekuMs = beku,
+            tereliminasi = timku?.eliminated ?: aku?.eliminated ?: m.tereliminasi,
+            hud = m.hud.copy(
+                skor = aku?.score ?: m.hud.skor,
+                combo = aku?.combo ?: m.hud.combo,
+                kali = comboMultiplier(aku?.combo ?: 0),
+                nyawa = timku?.lives ?: aku?.lives ?: m.hud.nyawa,
+            ),
+        )
+    }
+
+    private fun detak(d: Detak) {
+        if (hasil != null) return
+        if (match == null) match = KeadaanMatch(target = room?.settings?.targetScore ?: 0)
+        terapkanSkor(d.scoreboard, d.teams)
+        val m = match ?: return
+        if (d.level > m.hud.level && m.hud.level > 0) {
+            efek.naikLevel()
+            efek.melayang("LEVEL ${d.level}", gridSize / 2f, gridSize * 0.52f, -1, 1.15f, 1.2f)
+            alat.suara.main(Efek.NAIK_LEVEL)
+        }
+        levelAkhir = d.level
+        val detik = ceil(d.remainingMs / 1000).toInt()
+        if (detik in 1..5 && detik < detikLalu) alat.suara.main(Efek.HITUNG, laju = 1f + (5 - detik) * 0.08f)
+        detikLalu = detik
+        match = m.copy(
+            sisaMs = d.remainingMs,
+            majuLevel = d.levelFraction,
+            hud = m.hud.copy(
+                level = d.level,
+                target = if (d.targetColors.isEmpty()) m.hud.target else warna(d.targetColors),
+                tinta = d.stroopInk?.let(::warna),
+                targetSegera = d.targetImminent,
+                chaos = ChaosModifier.of(d.chaos),
+            ),
+        )
+        iramakan()
+    }
+
+    /** Musik menegang di babak akhir, siapa pun yang sedang memimpin. */
+    private fun iramakan() {
+        val m = match ?: return
+        val c = m.hud.combo
+        efek.energi = min(1f, c / 10f)
+        efek.demam = c >= 10
+        efek.bahaya = if (m.hud.nyawa == 1) 1f else 0f
+        val teratas = (m.tim.maxOfOrNull { it.score.toDouble() / it.targetScore.coerceAtLeast(1) })
+            ?: (m.papanSkor.maxOfOrNull { it.score } ?: 0).toDouble() / m.target.coerceAtLeast(1)
+        val balapan = ((teratas - Rules.MP_SCORE_WARNING_RATIO) / (1 - Rules.MP_SCORE_WARNING_RATIO)).coerceIn(0.0, 1.0)
+        val waktu = (1 - m.sisaMs / Rules.MP_TIME_WARNING_MS).coerceIn(0.0, 1.0)
+        alat.suara.irama(c, maxOf(balapan, waktu, if (m.hud.nyawa == 1) 0.7 else 0.0))
+    }
+
+    private fun tamat(h: HasilMatch) {
+        efek.runtuhkan(daftar) { ubin.ambil(it, true) }
+        daftar = emptyList()
+        efek.demam = false; efek.energi = 0f; efek.bahaya = 0f
+        hasil = h
+        val aku = h.ranking.find { it.playerId == saya }
+        val menang = menangkah(h)
+        alat.suara.irama(0, 0.0)
+        alat.suara.main(if (menang) Efek.REKOR else Efek.SELESAI)
+        if (menang) efek.pesta()
+        if (aku != null) {
+            val ronde = Ronde(
+                Mode.ONLINE, aku.score, levelAkhir, aku.bestCombo, benar, salahnya, emas, nyawa, bomnya,
+                h.durationMs.toLong(), hariIni(), menang,
+            )
+            var catatan: HasilRonde? = null
+            alat.gudang.ubah { p -> Pencatat.catat(p, ronde).also { catatan = it.second }.first }
+            hasilRonde = catatan
+        }
+    }
+
+    fun menangkah(h: HasilMatch): Boolean {
+        val aku = h.ranking.find { it.playerId == saya } ?: return false
+        if (h.teams.isEmpty()) return aku.rank == 1
+        val timku = match?.papanSkor?.find { it.playerId == saya }?.team
+        return h.teams.find { it.rank == 1 }?.team == timku
+    }
+
+}

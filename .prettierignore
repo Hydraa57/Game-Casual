@@ -16,3 +16,6 @@ packages/db/generated/
 # yang tidak dibaca siapa pun, dan menyulitkan membandingkannya dengan template
 # RN saat upgrade versi.
 apps/mobile/android/
+
+# Aplikasi Android Kotlin: Gradle, Kotlin, XML, dan rekaman tes. Bukan urusan Prettier.
+apps/android/

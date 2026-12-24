@@ -1,5 +1,10 @@
 # Aplikasi Android Native (`apps/mobile`)
 
+> **Sudah digantikan.** Versi yang disiapkan untuk Play Store sekarang aplikasi
+> Kotlin di [`apps/android`](../apps/android/README.md). Risiko "dua salinan
+> aturan main" yang dibahas di bawah dijaga dengan tes silang 54.000 langkah.
+> Dokumen ini tetap berlaku untuk `apps/mobile`.
+
 Klien Android sungguhan — **bukan situs yang dibungkus**. Tidak ada WebView di
 mana pun; setiap hal yang terlihat di layar adalah komponen Android.
 

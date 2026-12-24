@@ -14,6 +14,8 @@ export default tseslint.config(
       // Proyek Android hasil scaffold React Native: Gradle, Java, dan XML.
       // Bukan kode TypeScript kita, dan ESLint tidak punya urusan di sana.
       'apps/mobile/android/**',
+      // Aplikasi Android Kotlin; satu-satunya TypeScript di sana perekam tes silang.
+      'apps/android/**',
     ],
   },
   js.configs.recommended,

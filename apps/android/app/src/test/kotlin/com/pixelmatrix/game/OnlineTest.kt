@@ -1,0 +1,179 @@
+package com.pixelmatrix.game
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pixelmatrix.engine.PixelKind
+import com.pixelmatrix.game.online.LayarOnline
+import com.pixelmatrix.game.online.RuangOnline
+import com.pixelmatrix.game.online.Sambungan
+import com.pixelmatrix.game.online.SetelanRoom
+import com.pixelmatrix.game.online.SoketIo
+import java.util.PriorityQueue
+import java.util.concurrent.LinkedBlockingQueue
+import java.util.concurrent.TimeUnit
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Antrean tugas yang diputar test sendiri, pengganti thread utama Android. */
+internal class Jalur {
+    private val tugas = LinkedBlockingQueue<() -> Unit>()
+    private val nanti = PriorityQueue<Pair<Long, () -> Unit>>(compareBy { it.first })
+    fun soket(server: String) = SoketIo(server, { r -> tugas.put { r.run() } }, { ms, f -> nanti.add(System.currentTimeMillis() + ms to f) })
+
+    fun putar(detik: Double, tiap: () -> Unit = {}, sampai: () -> Boolean): Boolean {
+        val batas = System.currentTimeMillis() + (detik * 1000).toLong()
+        while (System.currentTimeMillis() < batas) {
+            tugas.poll(8, TimeUnit.MILLISECONDS)?.invoke()
+            while (true) tugas.poll()?.invoke() ?: break
+            while (nanti.isNotEmpty() && nanti.peek()!!.first <= System.currentTimeMillis()) nanti.poll()!!.second()
+            tiap()
+            if (sampai()) return true
+        }
+        return false
+    }
+}
+
+/** Ketuk pixel target, seperti pemain. */
+internal class Jempol(val r: RuangOnline, val jeda: Long) {
+    private var lalu = 0L
+    fun tekan() {
+        val kini = System.currentTimeMillis()
+        if (kini - lalu < jeda) return
+        val target = r.match?.hud?.target ?: return
+        r.pixels.firstOrNull { it.kind != PixelKind.BOMB && (it.color in target || it.kind != PixelKind.NORMAL) && r.umur(it) > 120 }
+            ?.let { r.sentuh(it.cell.row, it.cell.col); lalu = kini }
+    }
+}
+
+/**
+ * Main sungguhan melawan game-server asli yang jalan di komputer ini.
+ *
+ *   pnpm --filter @pixelmatrix/game-server start
+ *   ./gradlew :app:testDebugUnitTest --tests '*OnlineTest*' -Dpm.server=http://localhost:3001
+ */
+@RunWith(AndroidJUnit4::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [35], qualifiers = PIXEL_8)
+class OnlineTest {
+    @get:Rule val aturan = createComposeRule()
+    private lateinit var alat: Alat
+    private val server: String get() = System.getProperty("pm.server").orEmpty()
+
+    @Before fun siapkan() {
+        alat = alatUji()
+        alat.gudang.ubah { progresContoh() }
+        alat.gudang.ubahSetelan { it.copy(nama = "Bimo") }
+    }
+
+    private fun masuk(jalur: Jalur, nama: String): RuangOnline {
+        val r = RuangOnline(alat, jalur.soket(server))
+        r.buka()
+        assertTrue("$nama tersambung", jalur.putar(10.0) { r.sambungan == Sambungan.TERSAMBUNG })
+        return r
+    }
+
+    @Test
+    fun `pintu masuk tergambar walau server tidak ada`() {
+        val j = Jalur()
+        val r = RuangOnline(alat, j.soket("http://127.0.0.1:9"))
+        aturan.potret("online-masuk", alat, 900) { LayarOnline({}, r) }
+    }
+
+    @Test
+    fun `dua HP masuk satu room, rebutan sampai selesai, lalu ronde lagi`() {
+        assumeTrue("butuh -Dpm.server", server.isNotEmpty())
+        val j = Jalur()
+        val a = masuk(j, "a")
+        val b = masuk(j, "b")
+
+        a.buatRoom("Bimo", "fox", SetelanRoom(4, 500, 90))
+        assertTrue(j.putar(5.0) { a.room != null })
+        assertTrue(a.isHost)
+        b.gabung("SALAH1", "Naya", "cat")
+        assertTrue(j.putar(5.0) { b.galat == "ROOM_NOT_FOUND" })
+        b.gabung(a.room!!.roomCode, "Naya", "cat")
+        assertTrue(j.putar(5.0) { a.room!!.players.size == 2 && b.room != null })
+        assertFalse(b.isHost)
+        a.tambahBot("easy")
+        assertTrue(j.putar(5.0) { a.room!!.players.size == 3 })
+        val bot = a.room!!.players.first { it.bot != null }
+        a.buangBot(bot.id)
+        assertTrue(j.putar(5.0) { a.room!!.players.size == 2 })
+        a.tambahBot("medium")
+        assertTrue(j.putar(5.0) { a.room!!.players.size == 3 })
+        a.ubahSetelan(a.room!!.settings.copy(targetScore = 1000))
+        assertTrue(j.putar(5.0) { b.room!!.settings.targetScore == 1000 })
+
+        aturan.mainClock.autoAdvance = false
+        a.mulai()
+        assertTrue("host tidak bisa mulai sebelum semua siap", j.putar(5.0) { a.galat == "NOT_ENOUGH_PLAYERS" })
+        b.siap(true)
+        assertTrue(j.putar(5.0) { a.room!!.players.first { it.nickname == "Naya" }.isReady })
+        a.mulai()
+        assertTrue("match mulai di kedua HP", j.putar(12.0) { a.pixels.isNotEmpty() && b.pixels.isNotEmpty() })
+        assertEquals(a.pixels.map { it.id }, b.pixels.map { it.id })
+
+        val jempolA = Jempol(a, 420)
+        val jempolB = Jempol(b, 650)
+        var lalu = System.nanoTime()
+        val tiap = {
+            val kini = System.nanoTime()
+            val dt = (kini - lalu) / 1e6f
+            lalu = kini
+            a.maju(dt); b.maju(dt)
+            jempolA.tekan(); jempolB.tekan()
+        }
+        assertTrue("skor bergerak", j.putar(45.0, tiap) { (a.match?.hud?.skor ?: 0) > 150 && a.pixels.size >= 2 })
+        aturan.potret("online-match", alat, 60, true) { LayarOnline({}, a) }
+
+        assertTrue("match selesai", j.putar(120.0, tiap) { a.hasil != null && b.hasil != null })
+        assertEquals(a.hasil!!.ranking.map { it.score }, b.hasil!!.ranking.map { it.score })
+        assertEquals(3, a.hasil!!.ranking.size)
+        assertFalse("tidak mungkin dua-duanya menang", a.menangkah(a.hasil!!) && b.menangkah(b.hasil!!))
+        assertNotNull(a.hasilRonde)
+        println("ONLINE hasil: " + a.hasil!!.ranking.joinToString { "${it.nickname} ${it.score}" } + " (${a.hasil!!.reason})")
+
+        a.kembaliKeLobby(); b.kembaliKeLobby()
+        assertTrue("kembali ke lobby", j.putar(5.0) { a.room?.status == "waiting" && a.match == null })
+        a.keluarRoom(); b.tutup(); a.tutup()
+    }
+
+    @Test
+    fun `koneksi putus di tengah match lalu kursinya didapat kembali`() {
+        assumeTrue("butuh -Dpm.server", server.isNotEmpty())
+        val j = Jalur()
+        val s = j.soket(server)
+        val a = RuangOnline(alat, s)
+        a.buka()
+        assertTrue(j.putar(10.0) { a.sambungan == Sambungan.TERSAMBUNG })
+        a.lawanBot("Bimo", "owl", "easy")
+        assertTrue("langsung main lawan bot", j.putar(14.0, { a.maju(8f) }) { a.pixels.isNotEmpty() })
+        val saya = a.saya
+        s.putuskanUntukUji()
+        assertTrue(j.putar(5.0) { a.sambungan == Sambungan.PUTUS })
+        assertTrue("tersambung lagi", j.putar(15.0, { a.maju(8f) }) { a.sambungan == Sambungan.TERSAMBUNG && a.pixels.isNotEmpty() && (a.match?.papanSkor?.size ?: 0) == 2 })
+        assertEquals("kursi yang sama", saya, a.saya)
+        a.keluarRoom(); a.tutup()
+    }
+
+    @Test
+    fun `lobby dan hasil tergambar`() {
+        assumeTrue("butuh -Dpm.server", server.isNotEmpty())
+        val j = Jalur()
+        val a = masuk(j, "a")
+        a.buatRoom("Bimo", "fox")
+        assertTrue(j.putar(5.0) { a.room != null })
+        a.tambahBot("medium"); assertTrue(j.putar(5.0) { a.room!!.players.size == 2 })
+        a.tambahBot("hard"); assertTrue(j.putar(5.0) { a.room!!.players.size == 3 })
+        aturan.potret("online-lobby", alat, 900) { LayarOnline({}, a) }
+    }
+}
