@@ -208,13 +208,13 @@ fun TombolLembut(teks: String, onClick: () -> Unit, modifier: Modifier = Modifie
 }
 
 @Composable
-fun TombolIkon(ikon: PolaPixel, keterangan: String, onClick: () -> Unit, modifier: Modifier = Modifier, ukuran: Dp = 48.dp) {
+fun TombolIkon(ikon: PolaPixel, keterangan: String, onClick: () -> Unit, modifier: Modifier = Modifier, ukuran: Dp = 48.dp, warna: Color = LocalTema.current.teks) {
     val t = LocalTema.current
     Tekan(
         onClick, modifier.size(ukuran, ukuran + 4.dp),
         if (t.terang) t.permukaanTinggi else lerp(t.permukaanTinggi, Color.White, 0.1f),
         t.bibir, 16.dp, 4.dp, keterangan = keterangan,
-    ) { IkonPixel(ikon, t.teks, ukuran * 0.4f) }
+    ) { IkonPixel(ikon, warna, ukuran * 0.4f) }
 }
 
 @Composable

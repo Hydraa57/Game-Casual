@@ -7,7 +7,8 @@ di `apps/android/toko/`. Syarat Google di dokumen ini dicek 24 Desember 2026.
 
 - [x] `targetSdk` 36. Aplikasi baru wajib API 36 sejak 31 Agustus 2026.
 - [x] `minSdk` 24 (Android 7).
-- [x] Izin cuma `INTERNET` dan `VIBRATE`.
+- [x] 1.1.0 hanya memakai izin `INTERNET` dan `VIBRATE`. 1.2.0 menambah izin dari
+      Play Billing dan pustaka AdMob.
 - [x] Library native selaras halaman memori 16 KB.
 - [x] Ikon adaptif, ikon monokrom, dan ikon toko 512×512.
 - [x] Spanduk 1024×500, 8 screenshot HP dan 4 screenshot tablet, id + en.
@@ -117,6 +118,53 @@ Kategori **Game**. Semua pertanyaan soal kekerasan, seks, judi, narkoba, dan
 bahasa kasar: tidak. Pemain bisa berinteraksi: **tidak**, karena aplikasi ini
 tidak punya chat atau cara lain untuk saling berkirim isi. Yang terlihat pemain
 lain hanya nickname, dan nickname kasar ditolak di layar main bareng.
+
+## Yang berubah di 1.2.0 (iklan dan pembelian)
+
+Isian di atas berlaku untuk 1.1.0. Begitu 1.2.0 diunggah, semua ini diganti di
+pengiriman yang sama. Isian yang tidak cocok dengan aplikasinya bisa membuat
+rilisnya ditolak.
+
+| Bagian | Jawaban baru |
+|---|---|
+| Ads | **Ya** |
+| Advertising ID | **Ya**: Advertising or marketing, Analytics, Fraud prevention |
+| Content rating | Isi ulang: ada pembelian barang digital, tidak ada barang acak |
+| Data safety → Approximate location | Dikumpulkan dan dibagikan (perkiraan dari alamat IP) |
+| Data safety → App interactions | Dikumpulkan dan dibagikan |
+| Data safety → Crash logs, Diagnostics | Dikumpulkan dan dibagikan |
+| Data safety → Device or other IDs | Dikumpulkan dan dibagikan |
+| Listing | Salin ulang dari `toko/listing-id.md` dan `listing-en.md` |
+| Privacy policy | Tayangkan versi yang menyebut iklan (cabang 1.2.0) |
+
+Empat jenis data itu dikumpulkan pustaka AdMob dengan sendirinya, untuk iklan,
+analitik, dan pencegahan penipuan
+([daftarnya](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure)).
+
+### Produk sekali beli
+
+Baru bisa dibuat sesudah AAB dengan izin pembayaran diunggah dan profil
+pembayaran akun developer aktif.
+
+| ID produk | Nama | Isi |
+|---|---|---|
+| `dukung_developer` | Dukung developer | Hapus iklan + skin Sultan |
+| `skin_donat` | Skin Donat | Skin |
+| `skin_batik` | Skin Batik | Skin |
+| `skin_planet` | Skin Planet | Skin |
+
+### AdMob
+
+1. Tambah aplikasi Android `com.pixelmatrix.game` dan satu unit banner, lalu isi
+   `pmAdmobApp` dan `pmAdmobBanner`.
+2. **Privacy & messaging**: buat dan terbitkan pesan untuk Eropa. Tanpa pesan
+   ini, pertanyaan izin di aplikasi gagal dan iklannya tidak dimuat.
+3. Pasang `app-ads.txt` di `https://hfdz.my.id/app-ads.txt`, situs yang tertulis
+   di listing.
+4. AdMob baru meninjau aplikasi yang sudah terbit untuk umum, jadi selama uji
+   tertutup iklannya terbatas atau kosong.
+
+Jangan mengetuk iklan sungguhan di HP sendiri. Untuk mencoba, pakai versi `uji`.
 
 ## Sebelum menekan kirim
 

@@ -37,12 +37,14 @@ import com.pixelmatrix.game.gambar.Ikon
 import com.pixelmatrix.game.gambar.Kulit
 import com.pixelmatrix.game.gambar.PolaPixel
 import com.pixelmatrix.game.gambar.Wajah
+import com.pixelmatrix.game.iklan.SlotIklan
 import com.pixelmatrix.game.komponen.BilahPixel
 import com.pixelmatrix.game.komponen.IkonPixel
 import com.pixelmatrix.game.komponen.LogoMatriks
 import com.pixelmatrix.game.komponen.Piko
 import com.pixelmatrix.game.komponen.Tekan
 import com.pixelmatrix.game.komponen.Teks
+import com.pixelmatrix.game.komponen.TombolIkon
 import com.pixelmatrix.game.tema.LocalTema
 import com.pixelmatrix.game.tema.badan
 import com.pixelmatrix.game.tema.judul
@@ -61,6 +63,10 @@ fun namaKulit(k: Kulit): Int = when (k) {
     Kulit.KRISTAL -> R.string.kulit_kristal
     Kulit.KELERENG -> R.string.kulit_kelereng
     Kulit.NEON -> R.string.kulit_neon
+    Kulit.DONAT -> R.string.kulit_donat
+    Kulit.BATIK -> R.string.kulit_batik
+    Kulit.PLANET -> R.string.kulit_planet
+    Kulit.SULTAN -> R.string.kulit_sultan
 }
 
 @Composable
@@ -68,7 +74,8 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
     val p = LocalAlat.current.gudang.progres
     val t = LocalTema.current
     val hari = hariIni()
-    BoxWithConstraints(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing), contentAlignment = Alignment.TopCenter) {
+    Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val tinggi = maxHeight
         Column(
             Modifier
@@ -81,7 +88,10 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             val jarak = Modifier.padding(bottom = 14.dp)
-            BarisPemain(p.xp, Pencatat.rentetanHidup(p, hari), jarak) { onBuka(Rute.STATISTIK) }
+            Row(jarak, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                BarisPemain(p.xp, Pencatat.rentetanHidup(p, hari), Modifier.weight(1f)) { onBuka(Rute.STATISTIK) }
+                TombolIkon(Ikon.HATI, stringResource(R.string.dukung), { onBuka(Rute.DUKUNG) }, warna = Color(0xFFFF6B9D))
+            }
             LogoMatriks(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 20.dp))
 
             // Tombol utama: satu ketukan langsung main.
@@ -128,6 +138,8 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
                 MenuKecil(Ikon.GERIGI, stringResource(R.string.pengaturan), null, Modifier.weight(1f)) { onBuka(Rute.PENGATURAN) }
             }
         }
+    }
+    SlotIklan()
     }
 }
 

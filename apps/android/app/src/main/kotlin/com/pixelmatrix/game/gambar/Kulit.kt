@@ -11,12 +11,32 @@ import android.graphics.RectF
 import android.graphics.Shader
 import com.pixelmatrix.engine.PixelColor
 import com.pixelmatrix.engine.PixelKind
+import com.pixelmatrix.game.toko.Produk
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
-/** Bentuk pixel yang bisa dipilih pemain. Warna dan simbolnya tidak pernah berubah. */
-enum class Kulit { PERMEN, RETRO, KRISTAL, KELERENG, NEON }
+/**
+ * Bentuk pixel yang bisa dipilih pemain. Warna dan simbolnya tidak pernah
+ * berubah, jadi yang berbayar tidak membuat siapa pun lebih gampang menang.
+ * [produk] kosong berarti gratis dan terbuka lewat pangkat. Namanya ikut
+ * tersimpan di HP: jangan diganti.
+ */
+enum class Kulit(val produk: Produk? = null) {
+    PERMEN, RETRO, KRISTAL, KELERENG, NEON,
+    DONAT(Produk.DONAT), BATIK(Produk.BATIK), PLANET(Produk.PLANET),
+    /** Hadiah untuk yang mendukung developer, tidak dijual sendiri. */
+    SULTAN(Produk.DUKUNG);
+
+    companion object {
+        val GRATIS = entries.filter { it.produk == null }
+        val SPESIAL = entries.filter { it.produk != null }
+        fun milik(p: Produk): Kulit? = entries.firstOrNull { it.produk == p }
+    }
+}
 
 const val HITAM_BOM = 0xFF1A1230.toInt()
 const val MERAH_BOM = 0xFFFF4D5A.toInt()
@@ -73,20 +93,36 @@ object PelukisPixel {
             Kulit.KRISTAL -> kristal(k, dasar, x, y, sisi)
             Kulit.KELERENG -> kelereng(k, dasar, x, y, sisi)
             Kulit.NEON -> neon(k, if (jenis == PixelKind.BOMB) MERAH_BOM else dasar, x, y, sisi)
+            Kulit.DONAT -> donat(k, dasar, x, y, sisi)
+            Kulit.BATIK -> batik(k, dasar, x, y, sisi)
+            Kulit.PLANET -> planet(k, dasar, x, y, sisi)
+            Kulit.SULTAN -> sultan(k, dasar, x, y, sisi)
         }
         if (jenis == PixelKind.BOMB) bingkaiBom(k, kulit, x, y, sisi)
 
         val tinta = when {
             jenis == PixelKind.BOMB -> MERAH_BOM
             kulit == Kulit.NEON -> terang(dasar, 0.55f)
+            kulit == Kulit.DONAT -> terang(dasar, 0.6f)
             else -> denganAlpha(gelap(dasar, 0.72f), 0.82f)
         }
-        val cy = y + sisi * if (kulit == Kulit.PERMEN) 0.47f else 0.5f
+        val cy = y + sisi * when (kulit) {
+            Kulit.PERMEN, Kulit.BATIK -> 0.47f
+            Kulit.PLANET -> 0.46f
+            Kulit.SULTAN -> 0.57f
+            else -> 0.5f
+        }
+        // Lubang donat, medali batik, dan permata Sultan lebih sempit dari ubin biasa.
+        val muat = when (kulit) {
+            Kulit.DONAT, Kulit.BATIK -> 0.78f
+            Kulit.SULTAN, Kulit.PLANET -> 0.9f
+            else -> 1f
+        }
         when (jenis) {
-            PixelKind.BOMB -> ikon(k, Ikon.TENGKORAK, tinta, x + sisi / 2, cy, sisi * 0.52f)
-            PixelKind.GOLD -> ikon(k, Ikon.BINTANG, tinta, x + sisi / 2, cy, sisi * 0.56f)
-            PixelKind.LIFE -> ikon(k, Ikon.HATI, tinta, x + sisi / 2, cy, sisi * 0.52f)
-            PixelKind.NORMAL -> if (simbol) bentuk(k, warna, tinta, x + sisi / 2, cy, sisi * 0.42f)
+            PixelKind.BOMB -> ikon(k, Ikon.TENGKORAK, tinta, x + sisi / 2, cy, sisi * 0.52f * muat)
+            PixelKind.GOLD -> ikon(k, Ikon.BINTANG, tinta, x + sisi / 2, cy, sisi * 0.56f * muat)
+            PixelKind.LIFE -> ikon(k, Ikon.HATI, tinta, x + sisi / 2, cy, sisi * 0.52f * muat)
+            PixelKind.NORMAL -> if (simbol) bentuk(k, warna, tinta, x + sisi / 2, cy, sisi * 0.42f * muat)
         }
     }
 
@@ -213,12 +249,182 @@ object PelukisPixel {
         k.drawRoundRect(kotak, r, r, cat(terang(c, 0.25f)).apply { style = Paint.Style.STROKE; strokeWidth = g })
     }
 
+    /** Donat: gula-gula berwarna di atas roti, simbolnya duduk di lubangnya. */
+    private fun donat(k: Canvas, c: Int, x: Float, y: Float, s: Float) {
+        val cx = x + s / 2
+        val cy = y + s / 2
+        val roti = 0xFFE3A869.toInt()
+        val p = cat(gelap(roti, 0.38f))
+        k.drawCircle(cx, cy + s * 0.015f, s * 0.5f, p)
+        p.shader = LinearGradient(0f, y, 0f, y + s, terang(roti, 0.3f), roti, Shader.TileMode.CLAMP)
+        k.drawCircle(cx, cy - s * 0.015f, s * 0.485f, p)
+
+        fun bergelombang(r: Float, ombak: Float, jumlah: Int, mulai: Float) = Path().apply {
+            for (n in 0..72) {
+                val a = n / 72f * 2 * PI.toFloat()
+                val q = r + ombak * sin(a * jumlah + mulai)
+                val px = cx + q * cos(a)
+                val py = cy - s * 0.015f + q * sin(a)
+                if (n == 0) moveTo(px, py) else lineTo(px, py)
+            }
+            close()
+        }
+        val gula = cat(c)
+        gula.shader = LinearGradient(0f, y, 0f, y + s, terang(c, 0.3f), c, Shader.TileMode.CLAMP)
+        k.drawPath(bergelombang(s * 0.452f, s * 0.018f, 9, 0.6f), gula)
+
+        // Tabur meses: letaknya tetap, jadi semua donat sewarna kelihatan sama.
+        val meses = cat(-1).apply { style = Paint.Style.STROKE; strokeWidth = s * 0.042f; strokeCap = Paint.Cap.ROUND }
+        val nada = intArrayOf(-1, gelap(c, 0.5f), terang(c, 0.72f))
+        for (n in 0 until 11) {
+            val a = n / 11f * 2 * PI.toFloat() + 0.25f
+            val r = s * if (n % 2 == 0) 0.375f else 0.34f
+            val arah = a + 0.9f + n * 1.7f
+            val mx = cx + r * cos(a)
+            val my = cy + r * sin(a)
+            val d = s * 0.03f
+            meses.color = nada[n % 3]
+            k.drawLine(mx - d * cos(arah), my - d * sin(arah), mx + d * cos(arah), my + d * sin(arah), meses)
+        }
+        val kilau = cat(denganAlpha(-1, 0.6f)).apply { style = Paint.Style.STROKE; strokeWidth = s * 0.05f; strokeCap = Paint.Cap.ROUND }
+        k.drawArc(RectF(cx - s * 0.4f, cy - s * 0.41f, cx + s * 0.4f, cy + s * 0.39f), 208f, 36f, false, kilau)
+
+        k.drawCircle(cx, cy, s * 0.285f, cat(gelap(roti, 0.2f)))
+        k.drawCircle(cx, cy, s * 0.255f, cat(gelap(campur(c, 0xFF1A1230.toInt(), 0.35f), 0.62f)))
+    }
+
+    /** Kain batik motif kawung: empat kelopak mengelilingi simbol. */
+    private fun batik(k: Canvas, c: Int, x: Float, y: Float, s: Float) {
+        val r = s * 0.2f
+        val bibir = s * 0.07f
+        k.drawRoundRect(x, y + bibir, x + s, y + s, r, r, cat(gelap(c, 0.52f)))
+        val h = s - bibir
+        val kain = cat(c)
+        kain.shader = LinearGradient(0f, y, 0f, y + h, terang(c, 0.1f), gelap(c, 0.1f), Shader.TileMode.CLAMP)
+        k.drawRoundRect(x, y, x + s, y + h, r, r, kain)
+
+        val cx = x + s / 2
+        val cy = y + h / 2
+        // Kelopaknya ikut warna pixel: kalau krem polos, warnanya kalah saat papan ramai.
+        val krem = campur(0xFFFFF3D6.toInt(), c, 0.42f)
+        val garis = gelap(c, 0.5f)
+        k.save()
+        k.clipPath(Path().apply { addRoundRect(RectF(x, y, x + s, y + h), r, r, Path.Direction.CW) })
+        for (n in 0 until 4) {
+            k.save()
+            k.rotate(45f + n * 90f, cx, cy)
+            val kelopak = RectF(cx + s * 0.2f, cy - s * 0.125f, cx + s * 0.6f, cy + s * 0.125f)
+            k.drawOval(kelopak, cat(krem))
+            k.drawOval(kelopak, cat(garis).apply { style = Paint.Style.STROKE; strokeWidth = s * 0.028f })
+            k.drawLine(cx + s * 0.3f, cy, cx + s * 0.47f, cy, cat(garis).apply { style = Paint.Style.STROKE; strokeWidth = s * 0.035f; strokeCap = Paint.Cap.ROUND })
+            k.restore()
+        }
+        // Isen: tiga titik di tengah tiap sisi.
+        for (n in 0 until 4) {
+            k.save()
+            k.rotate(n * 90f, cx, cy)
+            val jauh = if (n % 2 == 0) s * 0.41f else h * 0.41f
+            for (g in -1..1) k.drawCircle(cx + jauh - s * 0.045f * (1 - kotlin.math.abs(g)), cy + g * s * 0.075f, s * 0.024f, cat(krem))
+            k.restore()
+        }
+        k.restore()
+        k.drawCircle(cx, cy, s * 0.262f, cat(garis))
+        val medali = cat(c)
+        medali.shader = LinearGradient(0f, cy - s * 0.24f, 0f, cy + s * 0.24f, terang(c, 0.38f), c, Shader.TileMode.CLAMP)
+        k.drawCircle(cx, cy, s * 0.236f, medali)
+    }
+
+    /** Planet bercincin: separuh cincin lewat di belakang, separuh di depan. */
+    private fun planet(k: Canvas, c: Int, x: Float, y: Float, s: Float) {
+        val cx = x + s / 2
+        val cy = y + s / 2
+        val r = s * 0.4f
+        val cincin = RectF(cx - s * 0.56f, cy - s * 0.02f, cx + s * 0.56f, cy + s * 0.3f)
+        fun separuh(mulai: Float) {
+            val q = cat(gelap(c, 0.55f)).apply { style = Paint.Style.STROKE; strokeWidth = s * 0.105f }
+            k.drawArc(cincin, mulai, 180f, false, q)
+            q.color = terang(c, 0.62f); q.strokeWidth = s * 0.065f
+            k.drawArc(cincin, mulai, 180f, false, q)
+            q.color = denganAlpha(gelap(c, 0.3f), 0.55f); q.strokeWidth = s * 0.014f
+            k.drawArc(cincin, mulai, 180f, false, q)
+        }
+        k.save()
+        k.rotate(-14f, cx, cy)
+        separuh(180f)
+        k.restore()
+
+        val bola = cat(c)
+        bola.shader = RadialGradient(
+            cx - r * 0.35f, cy - r * 0.45f, r * 1.75f,
+            intArrayOf(terang(c, 0.45f), c, gelap(c, 0.5f)), floatArrayOf(0f, 0.45f, 1f), Shader.TileMode.CLAMP,
+        )
+        k.drawCircle(cx, cy, r, bola)
+        k.save()
+        k.clipPath(Path().apply { addCircle(cx, cy, r, Path.Direction.CW) })
+        k.rotate(-14f, cx, cy)
+        k.drawRect(cx - r, cy - r * 0.78f, cx + r, cy - r * 0.6f, cat(denganAlpha(-1, 0.22f)))
+        k.drawRect(cx - r, cy - r * 0.42f, cx + r, cy - r * 0.02f, cat(denganAlpha(-1, 0.13f)))
+        k.drawRect(cx - r, cy + r * 0.62f, cx + r, cy + r * 0.8f, cat(denganAlpha(0xFF000000.toInt(), 0.16f)))
+        k.restore()
+        k.drawOval(RectF(cx - r * 0.62f, cy - r * 0.8f, cx - r * 0.18f, cy - r * 0.52f), cat(denganAlpha(-1, 0.7f)))
+
+        k.save()
+        k.rotate(-14f, cx, cy)
+        separuh(0f)
+        k.restore()
+    }
+
+    /** Permata di dalam mahkota emas. Emasnya sama di semua warna; yang dibaca pemain permatanya. */
+    private fun sultan(k: Canvas, c: Int, x: Float, y: Float, s: Float) {
+        val tuaEmas = 0xFF9A5F0A.toInt()
+        val puncak = y + s * 0.15f
+        val mahkota = Path().apply {
+            moveTo(x + s * 0.05f, y + s * 0.4f)
+            lineTo(x + s * 0.04f, y + s * 0.04f)
+            lineTo(x + s * 0.27f, y + s * 0.19f)
+            lineTo(x + s * 0.5f, y)
+            lineTo(x + s * 0.73f, y + s * 0.19f)
+            lineTo(x + s * 0.96f, y + s * 0.04f)
+            lineTo(x + s * 0.95f, y + s * 0.4f)
+            close()
+        }
+        val emas = cat(EMAS)
+        emas.shader = LinearGradient(x, y, x + s, y + s, intArrayOf(0xFFFFF2B0.toInt(), 0xFFFFC72E.toInt(), 0xFFC9820F.toInt()), floatArrayOf(0f, 0.5f, 1f), Shader.TileMode.CLAMP)
+        val r = s * 0.17f
+        k.drawRoundRect(x, puncak + s * 0.05f, x + s, y + s, r, r, cat(tuaEmas))
+        k.drawPath(mahkota, emas)
+        k.drawRoundRect(x, puncak, x + s, y + s * 0.95f, r, r, emas)
+
+        val a = RectF(x + s * 0.105f, y + s * 0.245f, x + s * 0.895f, y + s * 0.87f)
+        k.drawRoundRect(RectF(a.left - s * 0.025f, a.top - s * 0.025f, a.right + s * 0.025f, a.bottom + s * 0.025f), s * 0.13f, s * 0.13f, cat(tuaEmas))
+        val permata = cat(c)
+        permata.shader = LinearGradient(a.left, a.top, a.right, a.bottom, terang(c, 0.3f), gelap(c, 0.12f), Shader.TileMode.CLAMP)
+        val sudut = s * 0.11f
+        k.drawRoundRect(a, sudut, sudut, permata)
+        k.save()
+        k.clipPath(Path().apply { addRoundRect(a, sudut, sudut, Path.Direction.CW) })
+        k.drawPath(
+            Path().apply { moveTo(a.left, a.top); lineTo(a.right, a.top); lineTo(a.right - s * 0.15f, a.top + s * 0.09f); lineTo(a.left + s * 0.15f, a.top + s * 0.09f); close() },
+            cat(denganAlpha(-1, 0.38f)),
+        )
+        k.drawPath(
+            Path().apply { moveTo(a.left, a.bottom); lineTo(a.right, a.bottom); lineTo(a.right - s * 0.15f, a.bottom - s * 0.09f); lineTo(a.left + s * 0.15f, a.bottom - s * 0.09f); close() },
+            cat(denganAlpha(0xFF000000.toInt(), 0.22f)),
+        )
+        k.restore()
+        for ((px, py) in listOf(0.04f to 0.05f, 0.5f to 0.02f, 0.96f to 0.05f)) {
+            k.drawCircle(x + s * px, y + s * py, s * 0.055f, cat(tuaEmas))
+            k.drawCircle(x + s * px, y + s * py, s * 0.04f, cat(0xFFFFF7D1.toInt()))
+        }
+    }
+
     /** Bom selalu berbingkai merah, apa pun kulitnya. Tidak boleh bisa disangka pixel lain. */
     private fun bingkaiBom(k: Canvas, kulit: Kulit, x: Float, y: Float, s: Float) {
         val t = s * 0.09f
         val p = cat(MERAH_BOM).apply { style = Paint.Style.STROKE; strokeWidth = t }
         when (kulit) {
-            Kulit.KELERENG -> k.drawCircle(x + s / 2, y + s / 2, s / 2 - t / 2, p)
+            Kulit.KELERENG, Kulit.DONAT -> k.drawCircle(x + s / 2, y + s / 2, s / 2 - t / 2, p)
+            Kulit.PLANET -> k.drawCircle(x + s / 2, y + s / 2, s * 0.4f, p)
             Kulit.RETRO -> k.drawRect(x + t / 2, y + t / 2, x + s - t / 2, y + s - t / 2, p)
             Kulit.KRISTAL -> {
                 val a = s * 0.26f
@@ -231,6 +437,7 @@ object PelukisPixel {
                     p,
                 )
             }
+            Kulit.SULTAN -> k.drawRoundRect(x + s * 0.105f, y + s * 0.245f, x + s * 0.895f, y + s * 0.87f, s * 0.11f, s * 0.11f, p)
             else -> k.drawRoundRect(x + t / 2, y + t / 2, x + s - t / 2, y + s - t / 2, s * 0.24f, s * 0.24f, p)
         }
     }

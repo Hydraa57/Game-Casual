@@ -65,6 +65,14 @@ class MainActivity : ComponentActivity() {
         alat.suara.hidupkan()
     }
 
+    override fun onResume() {
+        super.onResume()
+        // Pembayaran tunai bisa lunas saat aplikasinya sedang ditutup.
+        alat.toko.segarkan()
+        // Pemain baru menyelesaikan latihannya dulu, baru ditanya soal iklan.
+        if (alat.gudang.progres.sudahCaraMain) alat.iklan.siapkan(this)
+    }
+
     override fun onStop() {
         alat.suara.matikan()
         super.onStop()

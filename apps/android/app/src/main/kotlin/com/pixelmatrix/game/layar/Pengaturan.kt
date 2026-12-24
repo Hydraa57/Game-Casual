@@ -3,6 +3,7 @@ package com.pixelmatrix.game.layar
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
@@ -100,9 +101,14 @@ fun LayarPengaturan(onKembali: () -> Unit, onBuka: (Rute) -> Unit, onGantiBahasa
             }
         }
         JudulBagian(stringResource(R.string.lainnya))
+        TombolLembut(stringResource(R.string.dukung), { onBuka(Rute.DUKUNG) }, Modifier.fillMaxWidth(), Ikon.HATI)
         TombolLembut(stringResource(R.string.cara_main), { onBuka(Rute.CARA_MAIN) }, Modifier.fillMaxWidth(), Ikon.TANYA)
         val privasi = "$SITUS/${stringResource(R.string.kode_bahasa)}/privacy"
         TombolLembut(stringResource(R.string.kebijakan_privasi), { konteks.bukaTautan(privasi) }, Modifier.fillMaxWidth(), Ikon.GEMBOK)
+        val layar = LocalActivity.current
+        if (alat.iklan.adaPilihanPrivasi && !alat.toko.tanpaIklan && layar != null) {
+            TombolLembut(stringResource(R.string.pilihan_iklan), { alat.iklan.bukaPilihanPrivasi(layar) }, Modifier.fillMaxWidth(), Ikon.GERIGI)
+        }
         TombolLembut(stringResource(R.string.tentang), { onBuka(Rute.TENTANG) }, Modifier.fillMaxWidth(), Ikon.BINTANG)
         TombolLembut(stringResource(R.string.hapus_kemajuan), { yakin = true }, Modifier.fillMaxWidth(), Ikon.SILANG)
     }

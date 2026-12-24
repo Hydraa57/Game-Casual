@@ -87,7 +87,7 @@ data class Setelan(
     val avatar: String = "fox",
 )
 
-/** Pangkat pemain: naik dari XP, dan membuka tema serta bentuk pixel. */
+/** Pangkat pemain: naik dari XP, dan membuka tema serta bentuk pixel yang gratis. */
 object Pangkat {
     fun butuh(pangkat: Int): Int = 80 + 50 * (pangkat - 1)
 
@@ -120,5 +120,7 @@ object Pangkat {
         Kulit.KRISTAL -> 6
         Kulit.KELERENG -> 10
         Kulit.NEON -> 14
+        // Berbayar: tidak pernah terbuka lewat pangkat.
+        Kulit.DONAT, Kulit.BATIK, Kulit.PLANET, Kulit.SULTAN -> Int.MAX_VALUE
     }
 }

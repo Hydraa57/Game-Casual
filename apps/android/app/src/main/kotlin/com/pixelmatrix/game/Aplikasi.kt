@@ -21,6 +21,7 @@ import com.pixelmatrix.game.duel.LayarDuel
 import com.pixelmatrix.game.komponen.LatarMatriks
 import com.pixelmatrix.game.layar.LayarBeranda
 import com.pixelmatrix.game.layar.LayarCaraMain
+import com.pixelmatrix.game.layar.LayarDukung
 import com.pixelmatrix.game.layar.LayarKoleksi
 import com.pixelmatrix.game.layar.LayarMisi
 import com.pixelmatrix.game.layar.LayarPengaturan
@@ -32,7 +33,7 @@ import com.pixelmatrix.game.suara.Suasana
 import com.pixelmatrix.game.tema.LocalTema
 
 enum class Rute {
-    BERANDA, KLASIK, HARIAN, KILAT, DUEL, ONLINE, MISI, KOLEKSI, STATISTIK, PENGATURAN, CARA_MAIN, TENTANG;
+    BERANDA, KLASIK, HARIAN, KILAT, DUEL, ONLINE, MISI, KOLEKSI, STATISTIK, PENGATURAN, CARA_MAIN, TENTANG, DUKUNG;
 
     /** Layar bermain mengurus musik dan tombol kembalinya sendiri. */
     val bermain: Boolean get() = this == KLASIK || this == HARIAN || this == KILAT || this == DUEL || this == ONLINE
@@ -78,11 +79,12 @@ fun Aplikasi(alat: Alat, tujuanAwal: Rute? = null, onTujuanDipakai: () -> Unit =
                     Rute.DUEL -> LayarDuel(::keBeranda)
                     Rute.ONLINE -> LayarOnline(::keBeranda, { keBeranda(); buka(Rute.KILAT) })
                     Rute.MISI -> LayarMisi(::kembali)
-                    Rute.KOLEKSI -> LayarKoleksi(::kembali)
+                    Rute.KOLEKSI -> LayarKoleksi({ buka(Rute.DUKUNG) }, ::kembali)
                     Rute.STATISTIK -> LayarStatistik(::kembali)
                     Rute.PENGATURAN -> LayarPengaturan(::kembali, ::buka, onGantiBahasa)
                     Rute.CARA_MAIN -> LayarCaraMain(::kembali)
                     Rute.TENTANG -> LayarTentang(::kembali)
+                    Rute.DUKUNG -> LayarDukung(::kembali)
                 }
             }
         }

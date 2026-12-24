@@ -80,6 +80,7 @@ import com.pixelmatrix.game.gambar.Kulit
 import com.pixelmatrix.game.gambar.PelukisPixel
 import com.pixelmatrix.game.gambar.Wajah
 import com.pixelmatrix.game.gambar.argb
+import com.pixelmatrix.game.iklan.SlotIklan
 import com.pixelmatrix.game.komponen.BilahPixel
 import com.pixelmatrix.game.komponen.IkonPixel
 import com.pixelmatrix.game.komponen.Kartu
@@ -120,7 +121,7 @@ fun LayarSolo(mode: Mode, onKeluar: () -> Unit, sesiAwal: SesiSolo? = null) {
         Arena(sesi)
         Lapisan(sesi.fase == Fase.JEDA) { KartuJeda(sesi) }
         Lapisan(sesi.fase == Fase.PENJELASAN) { sesi.penjelasan?.let { KartuPenjelasan(it, sesi::tutupPenjelasan) } }
-        Lapisan(sesi.fase == Fase.HASIL) { sesi.hasil?.let { KartuHasil(it, sesi, onKeluar) } }
+        Lapisan(sesi.fase == Fase.HASIL, bawah = { SlotIklan() }) { sesi.hasil?.let { KartuHasil(it, sesi, onKeluar) } }
     }
 }
 
@@ -173,25 +174,27 @@ fun LayarTetapNyala(ya: Boolean) {
 }
 
 @Composable
-fun Lapisan(tampil: Boolean, isi: @Composable () -> Unit) {
+fun Lapisan(tampil: Boolean, bawah: @Composable () -> Unit = {}, isi: @Composable () -> Unit) {
     AnimatedVisibility(tampil, enter = fadeIn(tween(160)), exit = fadeOut(tween(110))) {
-        Box(
+        Column(
             Modifier
                 .fillMaxSize()
                 .background(Color(0xB30A0520))
                 // Menelan ketukan supaya tidak tembus ke papan di bawahnya.
-                .clickable(remember { MutableInteractionSource() }, indication = null) {},
-            contentAlignment = Alignment.Center,
+                .clickable(remember { MutableInteractionSource() }, indication = null) {}
+                .windowInsetsPadding(WindowInsets.safeDrawing),
         ) {
-            Box(
-                Modifier
-                    .animateEnterExit(enter = scaleIn(tween(200), 0.9f))
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .verticalScroll(rememberScrollState())
-                    .widthIn(max = 440.dp)
-                    .fillMaxWidth()
-                    .padding(horizontal = 18.dp, vertical = 14.dp),
-            ) { isi() }
+            Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                Box(
+                    Modifier
+                        .animateEnterExit(enter = scaleIn(tween(200), 0.9f))
+                        .verticalScroll(rememberScrollState())
+                        .widthIn(max = 440.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 18.dp, vertical = 14.dp),
+                ) { isi() }
+            }
+            bawah()
         }
     }
 }
@@ -236,7 +239,7 @@ private fun Arena(sesi: SesiSolo) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (longgar) PikoPenonton(sesi)
-                KartuTarget(hud, alat.gudang.setelan.kulit, Modifier.fillMaxWidth(), besar = true)
+                KartuTarget(hud, alat.kulit, Modifier.fillMaxWidth(), besar = true)
             }
             Papan(
                 sumber = sesi,
@@ -343,7 +346,7 @@ fun Nyawa(jumlah: Int, ukuran: Dp, modifier: Modifier = Modifier) {
 
 /** Pixel contoh di luar papan, digambar dengan bentuk pilihan pemain. */
 @Composable
-fun UbinContoh(warna: PixelColor, ukuran: Dp, modifier: Modifier = Modifier, jenis: PixelKind = PixelKind.NORMAL, kulit: Kulit = LocalAlat.current.gudang.setelan.kulit, simbol: Boolean = true) {
+fun UbinContoh(warna: PixelColor, ukuran: Dp, modifier: Modifier = Modifier, jenis: PixelKind = PixelKind.NORMAL, kulit: Kulit = LocalAlat.current.kulit, simbol: Boolean = true) {
     Canvas(modifier.size(ukuran)) {
         val tepi = size.minDimension * 0.06f
         drawIntoCanvas {

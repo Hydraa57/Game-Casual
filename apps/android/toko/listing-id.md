@@ -30,6 +30,7 @@ MODE MAIN
 
 YANG BISA KAMU KUMPULKAN
 • 5 bentuk pixel: Permen, Retro, Kristal, Kelereng, Neon
+• Skin spesial: Donat, Batik, Planet, Sultan
 • 6 tema warna
 • Misi baru tiap hari
 • 15 pencapaian
@@ -42,11 +43,11 @@ NYAMAN DIMAINKAN
 • Ada setelan untuk mengurangi gerakan di layar
 • Bahasa Indonesia dan Inggris
 
-Tanpa iklan, tanpa pembelian, tanpa daftar akun.
+Gratis dan tanpa daftar akun. Ada iklan kecil di beranda dan layar hasil, bisa dihilangkan dengan mendukung developer. Skin spesial cuma mengubah tampilan, jadi tidak bikin siapa pun lebih gampang menang.
 ```
 
 ## Yang baru di versi ini (maks 500)
 
 ```
-Rilis pertama. Selamat main!
+Skin baru: Donat, Batik, Planet, dan Sultan. Ada juga banner kecil di beranda dan layar hasil, bisa dihilangkan dengan mendukung developer.
 ```

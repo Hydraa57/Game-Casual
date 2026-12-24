@@ -54,6 +54,28 @@ function Privacy() {
       </section>
 
       <section className="card">
+        <h2 className="card__title">{t('adsTitle')}</h2>
+        <ul className="steps">
+          <li>{t('adsWhat')}</li>
+          <li>{t('adsChoice')}</li>
+          <li>{t('adsRemove')}</li>
+        </ul>
+        <a
+          className="btn btn--block"
+          href="https://policies.google.com/technologies/partner-sites"
+          target="_blank"
+          rel="noreferrer noopener"
+        >
+          {t('adsGoogle')}
+        </a>
+      </section>
+
+      <section className="card">
+        <h2 className="card__title">{t('buyTitle')}</h2>
+        <p className="hint">{t('buy')}</p>
+      </section>
+
+      <section className="card">
         <h2 className="card__title">{t('accountTitle')}</h2>
         <p className="hint">{t('accountIntro')}</p>
         <ul className="steps">

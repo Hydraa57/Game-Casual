@@ -99,7 +99,7 @@ import kotlin.math.min
 class SisiDuel(private val alat: Alat) : SumberPapan {
     override val ukuran = 6
     val efek = EfekPapan(6).apply { kurangiGerak = alat.kurangiGerak }
-    val ubin = UbinPapan(alat.gudang.setelan.kulit)
+    val ubin = UbinPapan(alat.kulit)
     internal var state: GameState = buat(0)
         private set
     var skor by mutableIntStateOf(0)

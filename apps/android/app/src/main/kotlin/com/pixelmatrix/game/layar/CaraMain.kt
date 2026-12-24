@@ -63,7 +63,7 @@ internal class Latihan(private val alat: Alat) : SumberPapan {
         private set
     private var jam = 0f
     val efek = EfekPapan(4).apply { kurangiGerak = alat.kurangiGerak }
-    val ubin = UbinPapan(alat.gudang.setelan.kulit)
+    val ubin = UbinPapan(alat.kulit)
     val frame = mutableLongStateOf(0L)
     var langkah by mutableIntStateOf(0)
         private set
@@ -182,7 +182,7 @@ fun LayarCaraMain(onSelesai: () -> Unit) {
                 Teks(stringResource(pesan), badan(17.sp, true), Modifier.weight(1f).padding(start = 16.dp))
             }
         }
-        KartuTarget(Hud(target = listOf(l.target), combo = l.combo, kali = if (l.combo >= 5) 1.5 else 1.0), alat.gudang.setelan.kulit, Modifier.widthIn(max = 480.dp).fillMaxWidth())
+        KartuTarget(Hud(target = listOf(l.target), combo = l.combo, kali = if (l.combo >= 5) 1.5 else 1.0), alat.kulit, Modifier.widthIn(max = 480.dp).fillMaxWidth())
         Box(Modifier.weight(1f).widthIn(max = 420.dp).fillMaxWidth(), contentAlignment = Alignment.Center) {
             Papan(l, l.efek, l.ubin, l.frame, true, t.aksen, stringResource(R.string.papan_keterangan), onSentuh = l::sentuh)
         }

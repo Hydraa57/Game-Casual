@@ -30,6 +30,7 @@ GAME MODES
 
 THINGS TO COLLECT
 • 5 pixel shapes: Candy, Retro, Crystal, Marble, Neon
+• Special skins: Donut, Batik, Planet, Royal
 • 6 color themes
 • New missions every day
 • 15 achievements
@@ -42,11 +43,11 @@ EASY TO LIVE WITH
 • A setting to reduce motion on screen
 • English and Indonesian
 
-No ads, no purchases, no account.
+Free, with no account needed. There are small ads on the home and result screens, and supporting the developer removes them. Special skins are looks only, so nobody can pay to win.
 ```
 
 ## What's new (max 500)
 
 ```
-First release. Have fun!
+New skins: Donut, Batik, Planet, and Royal. There is also a small banner on the home and result screens, which supporting the developer removes.
 ```

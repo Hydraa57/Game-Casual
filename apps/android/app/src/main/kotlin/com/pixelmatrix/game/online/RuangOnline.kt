@@ -99,7 +99,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     val frame = mutableLongStateOf(0L)
     var efek by mutableStateOf(EfekPapan(8).apply { kurangiGerak = alat.kurangiGerak })
         private set
-    val ubin = UbinPapan(alat.gudang.setelan.kulit)
+    val ubin = UbinPapan(alat.kulit)
     private var tahanSampai = 0.0
     private var benar = 0
     private var salahnya = 0

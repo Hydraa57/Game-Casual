@@ -5,16 +5,30 @@ import android.content.Context
 import android.provider.Settings
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.pixelmatrix.game.data.Gudang
+import com.pixelmatrix.game.gambar.Kulit
+import com.pixelmatrix.game.iklan.Iklan
 import com.pixelmatrix.game.suara.Getar
 import com.pixelmatrix.game.suara.Suara
+import com.pixelmatrix.game.toko.Toko
+import com.pixelmatrix.game.toko.TokoPlay
+import com.pixelmatrix.game.toko.TokoUji
 
-/** Tiga benda yang dibutuhkan hampir semua layar, dibuat sekali per proses. */
+/** Benda yang dibutuhkan hampir semua layar, dibuat sekali per proses. */
 class Alat(private val context: Context) {
     val gudang = Gudang(context)
     val suara = Suara(context)
     val getar = Getar(context)
+    val toko: Toko = if (BuildConfig.TOKO_UJI) TokoUji(context) else TokoPlay(context)
+    val iklan = Iklan(context, toko)
 
-    init { terapkanSetelan() }
+    init {
+        terapkanSetelan()
+        // Yang baru dibeli langsung dipakai, tidak perlu dicari lagi di Koleksi.
+        toko.onTerbeli = { p -> Kulit.milik(p)?.let { k -> gudang.ubahSetelan { it.copy(kulit = k) } } }
+    }
+
+    /** Bentuk pixel yang benar-benar dipakai; yang berbayar hanya selama masih dimiliki. */
+    val kulit: Kulit get() = gudang.setelan.kulit.takeIf { toko.punya(it.produk) } ?: Kulit.PERMEN
 
     fun terapkanSetelan() {
         val s = gudang.setelan

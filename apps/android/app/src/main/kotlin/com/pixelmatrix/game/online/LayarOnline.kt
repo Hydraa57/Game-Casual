@@ -578,7 +578,7 @@ private fun LayarMatch(ruang: RuangOnline, m: KeadaanMatch, onKeluar: () -> Unit
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
             ) {
-                KartuTarget(hud, alat.gudang.setelan.kulit, Modifier.fillMaxWidth(), besar = true)
+                KartuTarget(hud, alat.kulit, Modifier.fillMaxWidth(), besar = true)
                 Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
                     Papan(
                         ruang, ruang.efek, ruang.ubin, ruang.frame, alat.gudang.setelan.simbol,

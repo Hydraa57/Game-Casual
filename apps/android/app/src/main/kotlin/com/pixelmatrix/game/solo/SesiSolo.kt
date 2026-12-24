@@ -109,7 +109,7 @@ class SesiSolo(
 ) : SumberPapan {
     internal val aturan = AturanMode.untuk(mode)
     val efek = EfekPapan(aturan.config.gridSize).apply { kurangiGerak = alat.kurangiGerak }
-    val ubin = UbinPapan(alat.gudang.setelan.kulit)
+    val ubin = UbinPapan(alat.kulit)
     val frame = mutableLongStateOf(0L)
 
     var fase by mutableStateOf(Fase.HITUNG)

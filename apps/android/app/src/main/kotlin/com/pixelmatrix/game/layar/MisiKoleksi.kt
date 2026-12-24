@@ -2,12 +2,18 @@ package com.pixelmatrix.game.layar
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -18,6 +24,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixelmatrix.engine.PixelColor
@@ -88,54 +95,70 @@ private fun BarisKemajuan(ikon: com.pixelmatrix.game.gambar.PolaPixel, nama: Str
 }
 
 @Composable
-fun LayarKoleksi(onKembali: () -> Unit) {
+fun LayarKoleksi(onDukung: () -> Unit = {}, onKembali: () -> Unit) {
     val alat = LocalAlat.current
     val p = alat.gudang.progres
     val t = LocalTema.current
     val pangkat = p.pangkat
-    Halaman(stringResource(R.string.koleksi), onKembali) {
-        Teks(stringResource(R.string.koleksi_ket, pangkat), badan(15.sp), warna = t.teksRedup)
-        JudulBagian(stringResource(R.string.bentuk_pixel))
-        for (k in Kulit.entries) {
-            val terbuka = pangkat >= Pangkat.syarat(k)
-            val dipakai = p.setelan.kulit == k
-            BarisPilihan(dipakai, terbuka, stringResource(namaKulit(k)), Pangkat.syarat(k), {
-                alat.gudang.ubahSetelan { it.copy(kulit = k) }
-                alat.suara.main(Efek.EMAS)
-            }) {
-                Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                    for (w in listOf(PixelColor.RED, PixelColor.BLUE, PixelColor.YELLOW, PixelColor.GREEN)) UbinContoh(w, 36.dp, kulit = k)
-                }
+    var dilihat by remember { mutableStateOf<Kulit?>(null) }
+    fun pakai(k: Kulit) {
+        alat.gudang.ubahSetelan { it.copy(kulit = k) }
+        alat.suara.main(Efek.EMAS)
+    }
+    Box {
+        Halaman(stringResource(R.string.koleksi), onKembali) {
+            Teks(stringResource(R.string.koleksi_ket, pangkat), badan(15.sp), warna = t.teksRedup)
+            JudulBagian(stringResource(R.string.bentuk_pixel))
+            for (k in Kulit.GRATIS) {
+                val syarat = Pangkat.syarat(k)
+                val terbuka = pangkat >= syarat
+                BarisPilihan(alat.kulit == k, terbuka, stringResource(namaKulit(k)), stringResource(R.string.pangkat_angka, syarat), { pakai(k) }) { ContohKulit(k) }
+            }
+            JudulBagian(stringResource(R.string.skin_spesial))
+            Teks(stringResource(R.string.skin_spesial_ket), badan(15.sp), warna = t.teksRedup)
+            for (k in Kulit.SPESIAL) {
+                val milik = alat.toko.punya(k.produk)
+                val label = if (k == Kulit.SULTAN) stringResource(R.string.hadiah_dukung) else alat.toko.harga[k.produk]
+                BarisPilihan(alat.kulit == k, milik, stringResource(namaKulit(k)), label, { if (milik) pakai(k) else dilihat = k }, bisaDiketuk = true) { ContohKulit(k) }
+            }
+            JudulBagian(stringResource(R.string.tema))
+            for (x in Tema.entries) {
+                val syarat = Pangkat.syarat(x)
+                BarisPilihan(p.setelan.tema == x, pangkat >= syarat, stringResource(x.nama), stringResource(R.string.pangkat_angka, syarat), {
+                    alat.gudang.ubahSetelan { it.copy(tema = x) }
+                    alat.suara.main(Efek.EMAS)
+                }) { ContohTema(x, Modifier.fillMaxWidth(0.62f)) }
             }
         }
-        JudulBagian(stringResource(R.string.tema))
-        for (x in Tema.entries) {
-            val terbuka = pangkat >= Pangkat.syarat(x)
-            BarisPilihan(p.setelan.tema == x, terbuka, stringResource(x.nama), Pangkat.syarat(x), {
-                alat.gudang.ubahSetelan { it.copy(tema = x) }
-                alat.suara.main(Efek.EMAS)
-            }) { ContohTema(x, Modifier.fillMaxWidth(0.62f)) }
-        }
+        PanelSkin(dilihat, { dilihat = null }, { dilihat = null; onDukung() })
     }
 }
 
 @Composable
-private fun BarisPilihan(dipakai: Boolean, terbuka: Boolean, nama: String, syarat: Int, onPilih: () -> Unit, contoh: @Composable () -> Unit) {
+private fun ContohKulit(k: Kulit) {
+    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+        for (w in listOf(PixelColor.RED, PixelColor.BLUE, PixelColor.YELLOW, PixelColor.GREEN)) UbinContoh(w, 36.dp, kulit = k)
+    }
+}
+
+/** [label] tampil di bawah gembok: pangkat yang dibutuhkan, atau harganya. */
+@Composable
+private fun BarisPilihan(dipakai: Boolean, terbuka: Boolean, nama: String, label: String?, onPilih: () -> Unit, bisaDiketuk: Boolean = terbuka, contoh: @Composable () -> Unit) {
     val t = LocalTema.current
     Tekan(
         onPilih,
         Modifier.fillMaxWidth().semantics { selected = dipakai },
         if (dipakai) t.permukaanTinggi else t.permukaan,
-        t.bibir, 22.dp, 5.dp, aktif = terbuka,
+        t.bibir, 22.dp, 5.dp, aktif = bisaDiketuk,
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Teks(nama, judul(18.sp), Modifier.padding(bottom = 9.dp), warna = if (terbuka) t.teks else t.teksRedup)
+                Teks(nama, judul(18.sp), Modifier.padding(bottom = 9.dp), warna = if (bisaDiketuk) t.teks else t.teksRedup)
                 contoh()
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 IkonPixel(if (!terbuka) Ikon.GEMBOK else Ikon.CENTANG, if (dipakai) t.aksen else if (terbuka) t.permukaanTinggi else t.teksRedup, 24.dp)
-                if (!terbuka) Teks(stringResource(R.string.pangkat_angka, syarat), badan(13.sp, true), Modifier.padding(top = 5.dp), warna = t.teksRedup)
+                if (!terbuka && label != null) Teks(label, badan(13.sp, true), Modifier.widthIn(max = 92.dp).padding(top = 5.dp), warna = if (bisaDiketuk) t.teks else t.teksRedup, rata = TextAlign.Center)
             }
         }
     }

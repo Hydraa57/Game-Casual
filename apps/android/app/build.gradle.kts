@@ -21,6 +21,17 @@ fun kunci(nama: String, env: String): String? =
 
 val berkasKunci = kunci("storeFile", "PM_KEYSTORE_FILE")
 
+/** ID contoh resmi Google: selalu mengirim iklan percobaan, aman diketuk. */
+val iklanContohApp = "ca-app-pub-3940256099942544~3347511713"
+val iklanContohBanner = "ca-app-pub-3940256099942544/9214589741"
+
+/** Izin privasi (UMP) membaca ID aplikasi dari manifest, SDK iklannya dari kode. */
+fun com.android.build.api.dsl.VariantDimension.iklan(app: String, banner: String) {
+    manifestPlaceholders["admobApp"] = app
+    buildConfigField("String", "ADMOB_APP", "\"$app\"")
+    buildConfigField("String", "ADMOB_BANNER", "\"$banner\"")
+}
+
 android {
     namespace = "com.pixelmatrix.game"
     compileSdk = 36
@@ -32,6 +43,10 @@ android {
         versionCode = providers.gradleProperty("pmVersionCode").get().toInt()
         versionName = providers.gradleProperty("pmVersionName").get()
         buildConfigField("String", "SERVER", "\"${providers.gradleProperty("pmServer").get()}\"")
+        iklan(iklanContohApp, iklanContohBanner)
+        // Toko bohongan: tombol beli langsung berhasil dan tidak ada uang yang
+        // berpindah. Hanya untuk versi yang tidak dipasang dari Play Store.
+        buildConfigField("boolean", "TOKO_UJI", "true")
     }
 
     androidResources {
@@ -51,6 +66,8 @@ android {
 
     buildTypes {
         release {
+            iklan(providers.gradleProperty("pmAdmobApp").get(), providers.gradleProperty("pmAdmobBanner").get())
+            buildConfigField("boolean", "TOKO_UJI", "false")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -63,6 +80,8 @@ android {
          */
         create("uji") {
             initWith(getByName("release"))
+            iklan(iklanContohApp, iklanContohBanner)
+            buildConfigField("boolean", "TOKO_UJI", "true")
             applicationIdSuffix = ".uji"
             versionNameSuffix = "-uji"
             signingConfig = signingConfigs.getByName("debug")
@@ -136,6 +155,9 @@ dependencies {
     implementation(libs.serialization.json)
     implementation(libs.coroutines.android)
     implementation(libs.okhttp)
+    implementation(libs.billing)
+    implementation(libs.iklan)
+    implementation(libs.ump)
 
     testImplementation(libs.okhttp.mockwebserver)
     testImplementation(platform(libs.compose.bom))

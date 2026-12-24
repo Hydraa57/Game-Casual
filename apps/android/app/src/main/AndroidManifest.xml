@@ -2,7 +2,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
 
-    <!-- Hanya untuk main bareng online. Mode lain tidak menyentuh jaringan. -->
+    <!-- Untuk main bareng, iklan, dan toko. Bermain sendiri tetap bisa tanpa internet. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />
 
@@ -43,6 +43,10 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="${admobApp}" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

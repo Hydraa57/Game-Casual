@@ -6,7 +6,7 @@ disiapkan untuk Play Store; `apps/mobile` belum dihapus.
 
 | | `apps/android` (Kotlin) | `apps/mobile` (React Native) |
 |---|---|---|
-| Ukuran APK | ±3 MB | 26,7 MB |
+| Ukuran APK | ±3,5 MB, ±5 MB dengan iklan | 26,7 MB |
 | Aturan main | port Kotlin, diuji silang | `@pixelmatrix/shared` langsung |
 | Mode | Klasik, Harian, Kilat, Duel, Main bareng | Solo, Main bareng |
 
@@ -67,6 +67,22 @@ dihitung di HP.
 
 `SuaraTest` merender semua suasana ke `app/build/suara/*.wav` dan menjaga
 kerasnya: sekitar -17 LUFS di volume bawaan, tanpa puncak yang pecah.
+
+## Toko dan iklan
+
+- **Barang** ada di `toko/Toko.kt` (`Produk`). ID-nya harus sama persis dengan
+  produk di Play Console. Harga tidak ditulis di kode, selalu dari Google.
+- **Kepemilikan** dipegang Google Play. Catatan di HP hanya supaya tetap berlaku
+  tanpa internet, dan tidak ikut cadangan.
+- **Versi `uji` dan debug memakai toko bohongan** (`TokoUji`): barangnya langsung
+  didapat tanpa uang. Versi rilis tidak memuat kode itu.
+- **Iklan** hanya banner 320x50 di beranda dan layar hasil, tidak pernah saat
+  bermain: AdMob melarang banner di layar yang terus diketuk. Versi `uji` memakai
+  ID contoh Google. Versi rilis memakai `pmAdmobApp` dan `pmAdmobBanner` di
+  `gradle.properties`; selama kosong, iklannya tidak ada sama sekali.
+- Skin baru: tambah di `Kulit`, lukis di `PelukisPixel`, daftarkan di `Produk`.
+  `BelanjaTest` menggambar semuanya ke `app/build/potret/skin.png` dan menolak
+  skin yang mengaburkan warna pixelnya.
 
 ## Menaikkan versi
 
