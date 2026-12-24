@@ -19,9 +19,8 @@ di `apps/android/toko/`. Syarat Google di dokumen ini dicek 24 Desember 2026.
 1. **Akun Play Console**, bayar $25 sekali. Akun pribadi baru juga wajib
    memverifikasi HP Android fisik (Android 10 ke atas, tidak di-root) lewat
    aplikasi Play Console.
-2. **Email kontak.** Wajib di listing. Isi juga `SUPPORT_EMAIL` di
-   `packages/shared/src/constants/game.ts` supaya tampil di halaman privasi.
-   Repo ini publik, jadi pakai alamat yang memang boleh dilihat orang.
+2. **Email kontak.** Wajib di listing. Yang tampil di halaman privasi diambil
+   dari `SUPPORT_EMAIL` di `packages/shared/src/constants/game.ts`.
 3. **Kunci unggah** (lihat di bawah).
 4. **12 penguji selama 14 hari.** Akun pribadi yang dibuat setelah
    13 November 2023 wajib menjalankan tes tertutup dengan minimal 12 penguji yang
@@ -115,14 +114,14 @@ Nickname dihitung sebagai "Name" karena pemain bisa mengetik nama aslinya.
 ### Content rating
 
 Kategori **Game**. Semua pertanyaan soal kekerasan, seks, judi, narkoba, dan
-bahasa kasar: tidak. Yang harus dijawab **ya**: pemain bisa berinteraksi, karena
-nickname terlihat pemain lain. Aplikasi ini tidak punya chat, dan nickname kasar
-ditolak di layar main bareng.
+bahasa kasar: tidak. Pemain bisa berinteraksi: **tidak**, karena aplikasi ini
+tidak punya chat atau cara lain untuk saling berkirim isi. Yang terlihat pemain
+lain hanya nickname, dan nickname kasar ditolak di layar main bareng.
 
 ## Sebelum menekan kirim
 
 - [ ] Dicoba di HP Android sungguhan, termasuk satu match online lewat internet
 - [ ] Halaman privasi versi baru sudah tayang di situsnya
-- [ ] Email kontak terisi
+- [x] Email kontak terisi
 - [ ] Server main bareng menyala. Render gratis tertidur kalau sepi dan butuh
       waktu untuk bangun; peninjau Google bisa kena layar "menyambung" yang lama

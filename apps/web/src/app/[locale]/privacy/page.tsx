@@ -104,12 +104,7 @@ function Privacy() {
       <section className="card">
         <h2 className="card__title">{t('contactTitle')}</h2>
         <p className="hint">{t('contact')}</p>
-        {/*
-          Email hanya ditampilkan kalau memang sudah diisi. Selama `SUPPORT_EMAIL`
-          kosong, satu-satunya jalur yang ditawarkan adalah GitHub — menampilkan
-          `mailto:` kosong akan memberi tautan yang tidak menuju ke mana pun,
-          yang lebih buruk daripada tidak ada tautan sama sekali.
-        */}
+        {/* Tanpa alamat, tombolnya tidak ditampilkan: `mailto:` kosong tidak menuju ke mana pun. */}
         {SUPPORT_EMAIL !== '' && (
           <a className="btn btn--block" href={`mailto:${SUPPORT_EMAIL}`}>
             {SUPPORT_EMAIL}
