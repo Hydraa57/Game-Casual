@@ -1,5 +1,5 @@
-import { db } from '@pixelmatrix/db';
 import type { MatchEndedPayload, MatchResultEntry, RoomSettings } from '@pixelmatrix/shared';
+import { openDatabase } from './database';
 
 export interface FinishedMatch {
   readonly roomCode: string;
@@ -15,7 +15,7 @@ export interface FinishedMatch {
  *
  * Tiga sifat yang menentukan bentuk fungsi ini:
  *
- * 1. **Tanpa database ia diam saja.** `db()` mengembalikan null kalau
+ * 1. **Tanpa database ia diam saja.** `openDatabase()` mengembalikan null kalau
  *    DATABASE_URL tidak diset, dan itu keadaan yang sah — game harus tetap
  *    bisa dimainkan tanpa persistensi apa pun.
  * 2. **Kegagalannya tidak boleh menjatuhkan match.** Match sudah selesai dan
@@ -27,10 +27,12 @@ export interface FinishedMatch {
  *    akan menunda layar hasil.
  */
 export async function saveMatch(match: FinishedMatch): Promise<boolean> {
-  const prisma = db();
-  if (prisma === null) return false;
-
   try {
+    // Di dalam try: memuat klien Prisma juga bisa gagal, dan kegagalan itu sama
+    // tidak bolehnya menjatuhkan match seperti kegagalan menulis.
+    const prisma = await openDatabase();
+    if (prisma === null) return false;
+
     await prisma.match.create({
       data: {
         roomCode: match.roomCode,

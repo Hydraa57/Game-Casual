@@ -6,7 +6,7 @@ import { Match } from './game/Match';
 import { registerHandlers } from './net/handlers';
 import { createShutdown, guardProcess } from './net/lifecycle';
 import type { MatchHooks } from './net/handlers';
-import { hasDatabase } from '@pixelmatrix/db';
+import { hasDatabase, openDatabase } from './persistence/database';
 import { RoomManager } from './rooms/RoomManager';
 import { SessionRegistry } from './rooms/sessions';
 import type { Room } from './rooms/Room';
@@ -45,6 +45,16 @@ app.get('/health', (_req, res) => {
 const httpServer = createServer(app);
 const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
   cors: { origin: CORS_ORIGIN },
+  // Tidak ada yang mengambil pustaka client dari sini; web membawa salinannya
+  // sendiri. Dimatikan supaya berkasnya tidak ikut dimuat.
+  serveClient: false,
+  /**
+   * Pesan terbesar yang sah adalah `room:create` dengan token identitas 2 KB.
+   * Bawaan Socket.IO 1 MB, artinya siapa pun bisa memaksa proses ini mengurai
+   * JSON satu megabyte berkali-kali per detik, dan satu proses ini melayani
+   * semua room.
+   */
+  maxHttpBufferSize: 16 * 1024,
   /**
    * Disetel untuk jaringan seluler, bukan untuk LAN.
    *
@@ -98,7 +108,16 @@ io.on('connection', (socket) => {
 });
 
 httpServer.listen(PORT, '0.0.0.0', () => {
-  console.log(`[game-server] listening on http://0.0.0.0:${PORT}`);
+  console.log(
+    `[game-server] listening on http://0.0.0.0:${PORT} (${Math.round(performance.now())} ms)`,
+  );
+  // Dimuat setelah server menerima tamu, bukan sebelumnya: match pertama paling
+  // cepat selesai satu menit lagi, sedangkan pemainnya menunggu sekarang.
+  if (hasDatabase()) {
+    void openDatabase().catch((error: unknown) =>
+      console.error('[persistence] klien database gagal dimuat:', error),
+    );
+  }
 });
 
 // Satu exception dari satu pemain tidak boleh mengakhiri match semua orang.

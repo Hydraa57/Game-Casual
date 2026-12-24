@@ -10,7 +10,9 @@ import {
   NICKNAME_MIN_LENGTH,
   TEAM_IDS,
 } from '@pixelmatrix/shared';
-import { z } from 'zod';
+// Bentuk `* as z` yang membuat bagian zod yang tidak dipakai (puluhan bahasa pesan
+// galat) bisa dibuang saat server disatukan jadi satu berkas.
+import * as z from 'zod';
 
 /**
  * Validasi setiap payload yang masuk dari client.

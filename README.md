@@ -112,7 +112,15 @@ Buka `https://<alamat-game-server>/health` di browser. Kalau membalas `{"ok":tru
 
 Kalau masih gagal, pesan errornya sekarang menyebutkan alamat yang dicoba — itu petunjuk pertama yang perlu dilihat.
 
-> **Catatan free tier:** Render menidurkan instance yang idle. Efeknya yang perlu diketahui: saat pertama membuka halaman multiplayer setelah lama tidak dipakai, statusnya **akan** menunjukkan "terputus" dulu selama 30–60 detik sementara server bangun, lalu berubah sendiri ke "tersambung" — client-nya mencoba ulang otomatis, jadi tidak perlu refresh. Untuk main di tongkrongan ini terasa; kalau mengganggu, pakai paket yang tidak tidur atau Fly.io.
+> **Catatan free tier:** Render menidurkan instance yang 15 menit tidak menerima apa pun, dan membangunkannya makan waktu sekitar satu menit. Aplikasi Android menahan pemain di layar "menyambung" sampai server benar-benar menjawab; web menampilkan "terputus" lalu berubah sendiri ke "tersambung".
+>
+> Supaya tidak pernah tidur tanpa ganti paket, ketuk `/health` berkala dari komputer mana pun yang menyala terus. Contoh crontab:
+>
+> ```cron
+> */10 * * * * curl -fsS -m 90 https://<alamat-game-server>/health >/dev/null
+> ```
+>
+> Jatah gratis Render 750 jam per bulan untuk satu workspace, dan satu service yang menyala terus memakai paling banyak 744 jam. Artinya cukup, asal tidak ada service gratis lain di workspace yang sama.
 
 > **Latensi itu penting di game ini.** Pemenang klik rebutan ditentukan dari urutan kedatangan di server, jadi jarak fisik ke server langsung memengaruhi keadilannya. `render.yaml` sudah menyetel region **Singapura** (~30 ms dari Indonesia) alih-alih default Oregon (~200 ms). Kalau deploy manual tanpa Blueprint, pastikan pilih region terdekat.
 

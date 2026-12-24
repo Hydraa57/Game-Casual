@@ -31,3 +31,20 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+  # Image game-server dibangun Render dari Dockerfile, bukan dari langkah di
+  # atas. Selama berbulan-bulan build itu rusak tanpa ada yang tahu, karena
+  # Render hanya menahan versi lama saat build gagal. Job ini yang berteriak.
+  server-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - run: docker build -f apps/game-server/Dockerfile -t pixelmatrix-server .
+
+      - name: Server menyala dan menjawab
+        run: |
+          docker run -d --name server -p 3001:3001 pixelmatrix-server
+          for i in $(seq 1 20); do curl -fsS http://localhost:3001/health && exit 0; sleep 1; done
+          docker logs server
+          exit 1

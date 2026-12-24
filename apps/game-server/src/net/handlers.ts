@@ -78,6 +78,8 @@ interface SocketData {
    * karena antreannya sendiri akan membuat sampel setelahnya makin buruk.
    */
   pingSentAt?: number;
+  /** Ambil satu sampel sekarang; dipakai timer berkala dan saat baru duduk. */
+  measurePing?: () => void;
   /** Batas waktu sampel yang sedang berjalan; dibersihkan saat socket tutup. */
   pingTimeout?: NodeJS.Timeout;
 }
@@ -94,8 +96,32 @@ const seatOf = (socket: GameSocket): string | undefined => (socket.data as Socke
  * (klik ditolak, tereliminasi) akan terkirim ke ruang kosong.
  */
 function bindSeat(socket: GameSocket, playerId: string): void {
-  (socket.data as SocketData).playerId = playerId;
+  const data = socket.data as SocketData;
+  data.playerId = playerId;
   void socket.join(playerId);
+  // Diukur begitu duduk, tidak menunggu giliran timer: penyetaraan ping butuh
+  // angka ini sejak ronde pertama, dan lobby terlihat mati tanpa angka.
+  setImmediate(() => data.measurePing?.());
+}
+
+/** Latensi dalam langkah 10 ms, seteliti yang berguna ditampilkan. */
+function latencyStep(room: Room, playerId: string): number | null {
+  const ms = room.get(playerId)?.latencyMs ?? null;
+  return ms === null ? null : Math.round(ms / 10);
+}
+
+/**
+ * Masih layak didudukkan setelah menunggu pemeriksaan token?
+ *
+ * Pemeriksaan itu asinkron, dan koneksi bisa putus persis di selanya. Peristiwa
+ * `disconnect`-nya sudah lewat, jadi kursi yang dibuat sesudahnya tidak akan
+ * pernah dibersihkan siapa pun: room-nya berisi pemain yang tidak pernah ada.
+ */
+function stillHere(socket: GameSocket, deps: HandlerDeps): boolean {
+  if (!socket.connected) return false;
+  // Dua permintaan yang berdempetan sama-sama lolos dari pembersihan pertama.
+  leaveCurrentRoom(socket, deps);
+  return true;
 }
 
 /**
@@ -184,6 +210,7 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
     leaveCurrentRoom(socket, deps);
 
     void identify(parsed.data.playerToken).then((account) => {
+      if (!stillHere(socket, deps)) return;
       const seat = sessions.open();
       const room = rooms.create(
         seat.playerId,
@@ -219,6 +246,7 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
     leaveCurrentRoom(socket, deps);
 
     void identify(parsed.data.playerToken).then((account) => {
+      if (!stillHere(socket, deps)) return;
       const seat = sessions.open();
       const result = rooms.join(
         parsed.data.roomCode,
@@ -609,7 +637,7 @@ function startPingLoop(
 ): void {
   const data = socket.data as SocketData;
 
-  data.pingTimer = setInterval(() => {
+  data.measurePing = () => {
     const playerId = seatOf(socket);
     const room = playerId === undefined ? undefined : rooms.roomOf(playerId);
     // Sebelum masuk room tidak ada yang perlu diukur: tidak ada lawan yang
@@ -642,9 +670,15 @@ function startPingLoop(
       const currentRoom = current === undefined ? undefined : rooms.roomOf(current);
       if (current === undefined || !currentRoom) return;
 
+      const before = latencyStep(currentRoom, current);
       if (rtt === null) currentRoom.clearLatency(current);
       else currentRoom.setLatency(current, rtt);
-      if (currentRoom.currentStatus !== 'playing') broadcastState(currentRoom);
+      // Lobby penuh berarti delapan sampel tiap tiga detik, dan masing-masing
+      // dulu menyiarkan SELURUH keadaan room ke delapan orang walau angkanya
+      // cuma bergeser semilidetik. Yang disiarkan hanya perubahan yang terlihat.
+      if (currentRoom.currentStatus !== 'playing' && latencyStep(currentRoom, current) !== before) {
+        broadcastState(currentRoom);
+      }
     };
 
     // Batas waktu ini yang menutup bug "ping hilang sendiri". Tanpanya, satu
@@ -653,12 +687,14 @@ function startPingLoop(
     // dan tidak pulih bahkan setelah koneksinya kembali normal.
     data.pingTimeout = setTimeout(() => settle(null), PING_TIMEOUT_MS);
     socket.emit('net:ping', () => settle(Date.now() - sentAt));
-  }, PING_INTERVAL_MS);
+  };
+  data.pingTimer = setInterval(data.measurePing, PING_INTERVAL_MS);
 
   socket.on('disconnect', () => {
     if (data.pingTimer !== undefined) clearInterval(data.pingTimer);
     if (data.pingTimeout !== undefined) clearTimeout(data.pingTimeout);
     data.pingTimer = undefined;
+    data.measurePing = undefined;
     data.pingTimeout = undefined;
     data.pingSentAt = undefined;
   });

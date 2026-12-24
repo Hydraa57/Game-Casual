@@ -20,6 +20,18 @@ services:
     # bukan detail — di Oregon, rebutan pixel akan terasa tidak adil.
     region: singapore
     healthCheckPath: /health
+    # Deploy ulang memutus semua match yang sedang berjalan. Perubahan di web,
+    # aplikasi Android, atau dokumen tidak menyentuh server ini, jadi tidak ada
+    # alasan mengulang prosesnya.
+    buildFilter:
+      paths:
+        - apps/game-server/**
+        - packages/shared/**
+        - packages/db/**
+        - package.json
+        - pnpm-lock.yaml
+        - pnpm-workspace.yaml
+        - tsconfig.base.json
     envVars:
       - key: CORS_ORIGIN
         # Ganti kalau domain web-mu berubah. Jangan biarkan `*` di produksi.

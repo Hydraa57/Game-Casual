@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hasDatabase } from '@pixelmatrix/db';
+import { hasDatabase } from './database';
 import { saveMatch } from './matchStore';
 import type { FinishedMatch } from './matchStore';
 
