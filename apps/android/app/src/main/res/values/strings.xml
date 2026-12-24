@@ -172,7 +172,7 @@
     <string name="kode_sumber">Source code</string>
     <string name="lapor_masalah">Report a problem</string>
     <string name="lisensi">Licenses</string>
-    <string name="lisensi_isi">The Fredoka and Nunito typefaces are under the SIL Open Font License 1.1. Jetpack Compose, Kotlin and OkHttp are under the Apache License 2.0.</string>
+    <string name="lisensi_isi">The Fredoka and Nunito typefaces are under the SIL Open Font License 1.1. Jetpack Compose, Kotlin and OkHttp are under the Apache License 2.0. Instrument recordings come from the Versilian Community Sample Library (CC0).</string>
     <string name="latihan_1">Hi, I\'m Piko! The box below shows the target color. Tap the pixel that matches.</string>
     <string name="latihan_2">Nice. Now there are distractions. Find the red one and leave the rest.</string>
     <string name="latihan_3">The target changed to blue! That happens a lot.</string>
@@ -263,4 +263,16 @@
         <item quantity="one">%1$d life left</item>
         <item quantity="other">%1$d lives left</item>
     </plurals>
+    <string name="menyambungkan">Connecting…</string>
+    <string name="menyambungkan_isi">Checking the server first, then you can join.</string>
+    <string name="hp_offline">Your phone is offline</string>
+    <string name="hp_offline_isi">Turn on Wi-Fi or mobile data, then try again.</string>
+    <string name="tahap_server">Reach the server</string>
+    <string name="tahap_cek">Test the connection both ways</string>
+    <string name="tahap_masuk">Enter a room</string>
+    <string name="coba_lagi">Try again</string>
+    <string name="main_kilat_dulu">Play Blitz meanwhile</string>
+    <string name="main_kilat_dulu_isi">The server keeps waking up while you play.</string>
+    <string name="koneksi_lambat">Your connection is slow right now (%1$d ms). Your taps may arrive late.</string>
+    <string name="galat_belum_nyambung">Not connected yet. Give it a moment.</string>
 </resources>

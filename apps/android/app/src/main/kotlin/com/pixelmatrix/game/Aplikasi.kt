@@ -76,7 +76,7 @@ fun Aplikasi(alat: Alat, tujuanAwal: Rute? = null, onTujuanDipakai: () -> Unit =
                     Rute.HARIAN -> LayarSolo(Mode.HARIAN, ::keBeranda)
                     Rute.KILAT -> LayarSolo(Mode.KILAT, ::keBeranda)
                     Rute.DUEL -> LayarDuel(::keBeranda)
-                    Rute.ONLINE -> LayarOnline(::keBeranda)
+                    Rute.ONLINE -> LayarOnline(::keBeranda, { keBeranda(); buka(Rute.KILAT) })
                     Rute.MISI -> LayarMisi(::kembali)
                     Rute.KOLEKSI -> LayarKoleksi(::kembali)
                     Rute.STATISTIK -> LayarStatistik(::kembali)

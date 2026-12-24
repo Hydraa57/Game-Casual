@@ -171,7 +171,7 @@
     <string name="kode_sumber">Kode sumber</string>
     <string name="lapor_masalah">Lapor masalah</string>
     <string name="lisensi">Lisensi</string>
-    <string name="lisensi_isi">Huruf Fredoka dan Nunito memakai SIL Open Font License 1.1. Jetpack Compose, Kotlin, dan OkHttp memakai Apache License 2.0.</string>
+    <string name="lisensi_isi">Huruf Fredoka dan Nunito memakai SIL Open Font License 1.1. Jetpack Compose, Kotlin, dan OkHttp memakai Apache License 2.0. Rekaman alat musiknya dari Versilian Community Sample Library (CC0).</string>
     <string name="latihan_1">Hai, aku Piko! Kotak di bawah ini warna targetnya. Ketuk pixel yang warnanya sama.</string>
     <string name="latihan_2">Mantap. Sekarang ada pengganggu. Cari yang merah, biarkan yang lain.</string>
     <string name="latihan_3">Targetnya ganti jadi biru! Ini bakal sering terjadi.</string>
@@ -260,4 +260,16 @@
     <plurals name="nyawa_keterangan">
         <item quantity="other">%1$d nyawa tersisa</item>
     </plurals>
+    <string name="menyambungkan">Menyambungkan…</string>
+    <string name="menyambungkan_isi">Sebentar, server-nya dicek dulu sebelum kamu masuk.</string>
+    <string name="hp_offline">HP-mu lagi offline</string>
+    <string name="hp_offline_isi">Nyalakan WiFi atau data seluler, lalu coba lagi.</string>
+    <string name="tahap_server">Hubungi server</string>
+    <string name="tahap_cek">Cek koneksi bolak-balik</string>
+    <string name="tahap_masuk">Masuk room</string>
+    <string name="coba_lagi">Coba lagi</string>
+    <string name="main_kilat_dulu">Main Kilat dulu</string>
+    <string name="main_kilat_dulu_isi">Server tetap bangun selagi kamu main.</string>
+    <string name="koneksi_lambat">Koneksimu lagi lambat (%1$d ms). Ketukanmu bisa telat sampai.</string>
+    <string name="galat_belum_nyambung">Koneksinya belum nyambung. Tunggu sebentar, ya.</string>
 </resources>

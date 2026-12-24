@@ -2,6 +2,7 @@ package com.pixelmatrix.game
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioManager
 import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -30,6 +31,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
+        // Tombol volume selalu mengatur suara game, juga saat sedang hening.
+        volumeControlStream = AudioManager.STREAM_MUSIC
         if (savedInstanceState == null) pintasan = rutePintasan(intent)
         pasangPintasan()
 

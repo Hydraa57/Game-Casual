@@ -208,7 +208,7 @@ abstract class GambarHp(private val kode: String) : KerangkaToko() {
             jempol.forEach { it.tekan() }
         }
         assertTrue(j.putar(60.0, tiap) { (a.match?.hud?.skor ?: 0) in 200..900 && a.pixels.size >= 3 && a.pixels.any { it.kind == PixelKind.NORMAL && it.color in a.match!!.hud!!.target } })
-        bingkai(4, "Rebutan pixel bareng teman, online", "Race your friends for every pixel, online") { LayarOnline({}, a) }
+        bingkai(4, "Rebutan pixel bareng teman, online", "Race your friends for every pixel, online") { LayarOnline({}, ruangAwal = a) }
         a.keluarRoom(); b.tutup(); a.tutup()
     }
 

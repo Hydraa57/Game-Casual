@@ -12,7 +12,8 @@ import kotlin.random.Random
 const val LAJU = 48_000
 
 /**
- * Semua bunyi di game ini dihitung di HP, tidak ada satu pun berkas audio.
+ * Bunyi yang dihitung di HP: semua efek suara, ditambah bas dan ketukan lagunya.
+ * Alat musik lainnya rekaman sungguhan, lihat [Sampel].
  *
  * Tiap fungsi menghasilkan potongan mono yang siap dicampur [Pencampur]. Tidak
  * ada desis: suara benturan memakai nada rendah yang jatuh ("dum"), bukan derau.
@@ -58,6 +59,17 @@ object Instrumen {
     fun bas(f: Float, detik: Float = 0.42f): FloatArray = buat(detik) { t ->
         val badan = segitiga(f, t) * 0.55f + sinus(f, t) * 0.5f
         tanh(badan * 1.4f) * serang(t, 0.006f) * exp(-t * 4.2f) * 0.8f
+    }
+
+    /**
+     * Bas petik lagu latar. Speaker HP hampir tidak membunyikan apa pun di bawah
+     * 200 Hz, jadi harmonik kedua sampai keempatnya sengaja ditebalkan: telinga
+     * menyimpulkan sendiri nada dasarnya dari situ.
+     */
+    fun basPetik(f: Float, detik: Float = 0.5f): FloatArray = buat(detik) { t ->
+        val v = sinus(f, t) * 0.62f + sinus(f * 2, t) * 0.42f * exp(-t * 3f) +
+            sinus(f * 3, t) * 0.26f * exp(-t * 6f) + sinus(f * 4, t) * 0.14f * exp(-t * 10f)
+        tanh(v * 1.5f) * serang(t, 0.004f) * exp(-t * 4.6f) * 0.85f
     }
 
     /** Petikan pendek untuk iringan. */

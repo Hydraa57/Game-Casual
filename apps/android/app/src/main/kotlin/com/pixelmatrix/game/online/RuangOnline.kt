@@ -39,6 +39,9 @@ import kotlinx.serialization.json.putJsonObject
 
 enum class Sambungan { MENYAMBUNG, TERSAMBUNG, PUTUS }
 
+/** Sampai di mana usaha menyambungnya, untuk ditunjukkan ke pemain yang menunggu. */
+enum class Tahap { MENGHUBUNGI, MEMBANGUNKAN, MEMERIKSA, HP_OFFLINE }
+
 /** Keadaan match selain papannya, untuk digambar HUD. */
 data class KeadaanMatch(
     val hud: Hud = Hud(),
@@ -63,6 +66,14 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     private val json = Json { ignoreUnknownKeys = true; explicitNulls = false; coerceInputValues = true }
 
     var sambungan by mutableStateOf(Sambungan.MENYAMBUNG)
+        private set
+    var tahap by mutableStateOf(Tahap.MENGHUBUNGI)
+        private set
+    /** Bolak-balik ke server, dari pemeriksaan terakhir. */
+    var pingMs by mutableStateOf<Int?>(null)
+        private set
+    /** Sejak kapan menunggu tersambung (nanoTime), supaya layar bisa menunjukkan lamanya. */
+    var mulaiMenunggu = System.nanoTime()
         private set
     var room by mutableStateOf<KeadaanRoom?>(null)
         private set
@@ -104,6 +115,14 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
 
     fun buka() = soket.buka()
 
+    fun cobaLagi() {
+        tahap = Tahap.MENGHUBUNGI
+        soket.cobaSekarang()
+    }
+
+    /** Aplikasi dibuka lagi: koneksi yang ditinggal bisa sudah mati tanpa kabar. */
+    fun dibukaLagi() { if (soket.hidup) periksa() else soket.cobaSekarang() }
+
     fun tutup() {
         if (room != null) soket.kirim("room:leave")
         kunciSesi = null
@@ -130,6 +149,9 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     // ---------------------------------------------------------- perintah
 
     private fun minta(nama: String, isi: JsonElement?, onSukses: (JsonElement) -> Unit = {}) {
+        // Tombolnya memang tidak bisa ditekan sebelum ini, tapi jarak antara
+        // ketukan dan koneksi yang baru saja putus tidak boleh jadi celah.
+        if (sambungan != Sambungan.TERSAMBUNG) { galat = "BELUM_NYAMBUNG"; return }
         sibuk = true
         galat = null
         soket.kirim(nama, isi) { jawab ->
@@ -148,6 +170,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         kunciSesi = m.sessionKey
         saya = m.playerId
         room = m.roomState
+        soket.batasRoomMs = BATAS_SUNYI_ROOM_MS
         if (!sambungUlang) { match = null; hasil = null }
     }
 
@@ -168,6 +191,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     fun keluarRoom() {
         soket.kirim("room:leave")
         kunciSesi = null
+        soket.batasRoomMs = null
         room = null; saya = null; match = null; hasil = null; galat = null
         alat.suara.irama(0, 0.0)
         alat.suara.suasana(Suasana.MENU)
@@ -212,22 +236,60 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
 
     // ---------------------------------------------------------- koneksi
 
+    /**
+     * Jalur terbuka belum berarti boleh masuk room.
+     *
+     * Di jaringan HP, sambungan bisa terlihat hidup padahal tidak ada yang sampai
+     * ke seberang. Statusnya baru "tersambung" setelah satu pesan benar-benar
+     * pergi dan dijawab; sampai saat itu pintu masuknya tetap tertutup.
+     */
     override fun tersambung() {
-        sambungan = Sambungan.TERSAMBUNG
-        diperbarui = false
-        val kunci = kunciSesi ?: return
+        tahap = Tahap.MEMERIKSA
+        val kunci = kunciSesi
+        if (kunci == null) { periksa(); return }
         soket.kirim("room:reconnect", buildJsonObject { put("sessionKey", kunci) }) { jawab ->
-            val b = jawab?.let { runCatching { json.decodeFromJsonElement<Balasan>(it) }.getOrNull() }
+            if (jawab == null) { if (soket.hidup) soket.ulangi(); return@kirim }
+            siapDipakai()
+            val b = runCatching { json.decodeFromJsonElement<Balasan>(jawab) }.getOrNull()
             if (b?.ok == true && b.data != null) {
                 diterima(b.data, sambungUlang = true)
                 if (room?.status == "playing" || room?.status == "countdown") susulkan()
             } else {
                 // Kursinya sudah hangus (terlalu lama putus, atau servernya mulai ulang).
                 kunciSesi = null
+                soket.batasRoomMs = null
                 room = null; match = null; hasil = null
                 galat = "SEAT_LOST"
                 alat.suara.suasana(Suasana.MENU)
             }
+        }
+    }
+
+    /**
+     * Satu pesan bolak-balik. Dipakai `game:requestResync` karena server lama pun
+     * menjawabnya: di luar room jawabannya cuma "tidak di room", dan itu cukup.
+     */
+    private fun periksa() {
+        val mulai = System.nanoTime()
+        soket.kirim("game:requestResync", batasMs = BATAS_PERIKSA_MS) { jawab ->
+            if (jawab == null) { if (soket.hidup) soket.ulangi(); return@kirim }
+            pingMs = ((System.nanoTime() - mulai) / 1_000_000).toInt()
+            siapDipakai()
+        }
+    }
+
+    private fun siapDipakai() {
+        sambungan = Sambungan.TERSAMBUNG
+        diperbarui = false
+        if (galat == "BELUM_NYAMBUNG") galat = null
+    }
+
+    override fun tertahan(sebab: SoketIo.Sebab) {
+        tahap = when (sebab) {
+            SoketIo.Sebab.HP_OFFLINE -> Tahap.HP_OFFLINE
+            SoketIo.Sebab.SERVER_TIDUR -> Tahap.MEMBANGUNKAN
+            // Sekali tahu servernya sedang bangun, galat singkat di sela-selanya bukan berita baru.
+            SoketIo.Sebab.LAINNYA -> if (tahap == Tahap.MEMBANGUNKAN) tahap else Tahap.MENGHUBUNGI
         }
     }
 
@@ -246,6 +308,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     }
 
     override fun terputus() {
+        if (sambungan == Sambungan.TERSAMBUNG) { mulaiMenunggu = System.nanoTime(); tahap = Tahap.MENGHUBUNGI }
         sambungan = if (kunciSesi != null || sambungan == Sambungan.TERSAMBUNG) Sambungan.PUTUS else Sambungan.MENYAMBUNG
         sibuk = false
     }
@@ -494,4 +557,8 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         return h.teams.find { it.rank == 1 }?.team == timku
     }
 
+    private companion object {
+        const val BATAS_PERIKSA_MS = 6_000L
+        const val BATAS_SUNYI_ROOM_MS = 12_000L
+    }
 }

@@ -1,5 +1,9 @@
 package com.pixelmatrix.game.online
 
+import java.io.IOException
+import java.net.NoRouteToHostException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.util.concurrent.Executor
 import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
@@ -13,6 +17,8 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.longOrNull
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -33,11 +39,16 @@ class SoketIo(
     klien: OkHttpClient? = null,
 ) {
     interface Pendengar {
+        /** Jalurnya terbuka. Belum tentu servernya sudah melayani; itu urusan yang memeriksa. */
         fun tersambung()
         fun terputus()
+        /** Belum bisa tersambung, dan ini sebabnya. */
+        fun tertahan(sebab: Sebab) {}
         /** [balas] tidak null kalau server menunggu jawaban. */
         fun kejadian(nama: String, isi: JsonElement?, balas: ((JsonElement?) -> Unit)?)
     }
+
+    enum class Sebab { HP_OFFLINE, SERVER_TIDUR, LAINNYA }
 
     var pendengar: Pendengar? = null
 
@@ -48,6 +59,10 @@ class SoketIo(
         .writeTimeout(20, TimeUnit.SECONDS)
         .build()
 
+    /** Permintaan pertama ke server yang tidur ditahan sampai ia bangun, dan itu bisa lebih dari semenit. */
+    private val klienBangun by lazy { this.klien.newBuilder().readTimeout(100, TimeUnit.SECONDS).callTimeout(110, TimeUnit.SECONDS).build() }
+    private var panggilanBangun: Call? = null
+
     private var soket: WebSocket? = null
     private var generasi = 0
     private var idBalas = 0L
@@ -57,6 +72,12 @@ class SoketIo(
     var hidup = false
         private set
     private var batasSunyiMs = 45_000L
+    /**
+     * Batas sunyi yang lebih ketat, dipasang selama di dalam room. Di sana server
+     * selalu bicara (ping tiap 3 detik, detak 4 kali sedetik), jadi hening belasan
+     * detik sudah pasti putus dan tidak perlu menunggu batas umum 45 detik.
+     */
+    var batasRoomMs: Long? = null
     private var kabarTerakhir = 0L
 
     fun buka() {
@@ -66,9 +87,25 @@ class SoketIo(
         sambung()
     }
 
+    /** Jalurnya terlihat hidup tapi servernya tidak menjawab: buang dan sambung dari awal. */
+    fun ulangi() {
+        if (ditutup) return
+        soket?.cancel()
+        putus()
+    }
+
+    /** Jangan tunggu jeda percobaan berikutnya; dipakai tombol "coba lagi" dan saat aplikasi dibuka lagi. */
+    fun cobaSekarang() {
+        if (ditutup || hidup || soket != null || panggilanBangun != null) return
+        percobaan = 0
+        sambung()
+    }
+
     fun tutup() {
         ditutup = true
         generasi++
+        panggilanBangun?.cancel()
+        panggilanBangun = null
         soket?.send("41")
         soket?.close(1000, null)
         soket = null
@@ -90,12 +127,12 @@ class SoketIo(
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) = jalur.execute { if (g == generasi) putus() }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 val kode = response?.code ?: 0
-                jalur.execute { if (g == generasi) putus(kode) }
+                jalur.execute { if (g == generasi) putus(kode, t) }
             }
         })
     }
 
-    private fun putus(kodeHttp: Int = 0) {
+    private fun putus(kodeHttp: Int = 0, galat: Throwable? = null) {
         generasi++
         soket = null
         gagalkanSemua()
@@ -103,12 +140,45 @@ class SoketIo(
         hidup = false
         if (tadinya || percobaan == 0) pendengar?.terputus()
         if (ditutup) return
-        // 429/502/503 berarti servernya sedang bangun atau menahan diri. Mengetuk
-        // lebih sering justru membuatnya makin lama menolak.
-        val jeda = if (kodeHttp in SEDANG_BANGUN) 12_000L else minOf(6000L, 500L shl minOf(percobaan, 4))
+        val tidur = kodeHttp in SEDANG_BANGUN || galat is SocketTimeoutException
+        pendengar?.tertahan(
+            when {
+                tidur -> Sebab.SERVER_TIDUR
+                // Nama servernya saja tidak ketemu, atau tidak ada jalan keluar: HP-nya yang tidak punya internet.
+                galat is UnknownHostException || galat is NoRouteToHostException -> Sebab.HP_OFFLINE
+                else -> Sebab.LAINNYA
+            },
+        )
+        if (tidur) { bangunkan(); return }
+        nantiSambung(minOf(6000L, 500L shl minOf(percobaan, 4)))
+    }
+
+    private fun nantiSambung(jeda: Long) {
         percobaan++
         val g = generasi
         nanti(jeda) { if (g == generasi && !ditutup) sambung() }
+    }
+
+    /**
+     * Ketuk /health satu kali dan tunggu di situ.
+     *
+     * Hosting gratis menahan permintaan ini sampai servernya bangun, jadi begitu
+     * ia menjawab, soketnya langsung disambung. Mengetuk berulang-ulang justru
+     * membuat hosting-nya menolak (429) dan bangunnya makin lama.
+     */
+    private fun bangunkan() {
+        val g = generasi
+        val panggilan = klienBangun.newCall(Request.Builder().url(alamat.trimEnd('/') + "/health").build())
+        panggilanBangun = panggilan
+        fun selesai(kode: Int) = jalur.execute {
+            if (panggilanBangun === panggilan) panggilanBangun = null
+            if (g != generasi || ditutup) return@execute
+            if (kode == 200) sambung() else nantiSambung(if (kode == 429) 15_000L else 4_000L)
+        }
+        panggilan.enqueue(object : Callback {
+            override fun onFailure(call: Call, e: IOException) = selesai(0)
+            override fun onResponse(call: Call, response: Response) = response.use { selesai(it.code) }
+        })
     }
 
     private fun gagalkanSemua() {
@@ -137,9 +207,9 @@ class SoketIo(
 
     /** Koneksi yang mati diam-diam (pindah WiFi ke seluler) tidak mengirim apa pun. */
     private fun jagaSunyi(g: Int) {
-        nanti(5_000) {
+        nanti(2_500) {
             if (g != generasi || ditutup) return@nanti
-            if ((System.nanoTime() - kabarTerakhir) / 1_000_000 > batasSunyiMs) { soket?.cancel(); putus() } else jagaSunyi(g)
+            if ((System.nanoTime() - kabarTerakhir) / 1_000_000 > (batasRoomMs ?: batasSunyiMs)) { soket?.cancel(); putus() } else jagaSunyi(g)
         }
     }
 
@@ -167,14 +237,14 @@ class SoketIo(
         }
     }
 
-    fun kirim(nama: String, isi: JsonElement? = null, balasan: ((JsonElement?) -> Unit)? = null) {
+    fun kirim(nama: String, isi: JsonElement? = null, batasMs: Long = 12_000, balasan: ((JsonElement?) -> Unit)? = null) {
         val s = soket
         if (!hidup || s == null) { balasan?.invoke(null); return }
         val paket = buildJsonArray { add(JsonPrimitive(nama)); if (isi != null && isi !is JsonNull) add(isi) }
         val id = if (balasan != null) {
             val n = idBalas++
             menunggu[n] = balasan
-            nanti(12_000) { menunggu.remove(n)?.invoke(null) }
+            nanti(batasMs) { menunggu.remove(n)?.invoke(null) }
             n.toString()
         } else ""
         s.send("42$id$paket")

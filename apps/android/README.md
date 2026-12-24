@@ -6,7 +6,7 @@ disiapkan untuk Play Store; `apps/mobile` belum dihapus.
 
 | | `apps/android` (Kotlin) | `apps/mobile` (React Native) |
 |---|---|---|
-| Ukuran APK | ±1,7 MB | 26,7 MB |
+| Ukuran APK | ±3 MB | 26,7 MB |
 | Aturan main | port Kotlin, diuji silang | `@pixelmatrix/shared` langsung |
 | Mode | Klasik, Harian, Kilat, Duel, Main bareng | Solo, Main bareng |
 
@@ -56,6 +56,17 @@ Gambar Play Store digambar dari layar aplikasi yang sebenarnya:
 ./gradlew :app:testDebugUnitTest --tests '*Gambar*' -Dpm.toko=ya -Dpm.server=http://localhost:3001 -Proborazzi.test.record=true
 python3 alat/rapikan-grafis.py
 ```
+
+## Musik
+
+Lagunya ditulis sebagai not di `Lagu.kt` dan dimainkan langsung oleh `Pencampur`,
+jadi tempo dan ramainya bisa ikut combo. Alat musiknya rekaman sungguhan dari
+[VCSL](https://github.com/sgossner/VCSL) (CC0), dirakit sekali lewat
+`python3 alat/rakit-sampel.py /folder/VCSL`. Bas, ketukan rendah, dan semua efek
+dihitung di HP.
+
+`SuaraTest` merender semua suasana ke `app/build/suara/*.wav` dan menjaga
+kerasnya: sekitar -17 LUFS di volume bawaan, tanpa puncak yang pecah.
 
 ## Menaikkan versi
 

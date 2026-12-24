@@ -1,5 +1,7 @@
 package com.pixelmatrix.game.suara
 
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.tanh
 
@@ -13,9 +15,9 @@ enum class Suasana { DIAM, MENU, MAIN }
  * ke berkas di dalam test. [isi] tidak mengalokasikan apa pun: ia dipanggil dari
  * thread audio, dan satu jeda pengumpul sampah di sana terdengar sebagai "krek".
  */
-class Pencampur {
+class Pencampur(sampel: Sampel) {
     // ---- perintah dari luar (dibaca thread audio) ----
-    @Volatile var volumeMusik = 0.6f
+    @Volatile var volumeMusik = 0.8f
     @Volatile var volumeEfek = 0.9f
     @Volatile var suasana = Suasana.DIAM
     /** 0 tenang, 1 nyaris kalah: tempo naik, ada denyut rendah. */
@@ -33,6 +35,9 @@ class Pencampur {
     private val kanan = FloatArray(SUARA)
     private val musik = BooleanArray(SUARA)
     private val tunda = IntArray(SUARA)
+    /** Sisa sampel sebelum not dilepas; -1 berarti dibiarkan habis sendiri. */
+    private val sisa = IntArray(SUARA)
+    private val lepas = FloatArray(SUARA)
 
     // Antrean dari thread UI ke thread audio, tanpa kunci di sisi audio.
     private val antre = java.util.concurrent.ArrayBlockingQueue<Permintaan>(64)
@@ -45,26 +50,29 @@ class Pencampur {
     private var potong = 0.9f
 
     // ---- musik ----
+    private val lagu = Lagu(sampel)
     private var langkah = 0
     private var sampaiLangkah = 0
     private var suasanaLama = Suasana.DIAM
-
-    private val marimba = Array(NADA.size) { Instrumen.marimba(NADA[it], 0.42f) }
-    private val petik = Array(NADA.size) { Instrumen.petik(NADA[it]) }
-    private val bas = Array(4) { Instrumen.bas(AKAR[it]) }
-    private val basLima = Array(4) { Instrumen.bas(AKAR[it] * 1.5f, 0.3f) }
-    private val alas = Array(4) { Instrumen.alas(AKOR[it], 2.3f) }
-    private val kick = Instrumen.dum(140f, 46f, 0.24f, 0.9f)
-    private val tok = Instrumen.tok(1250f)
-    private val tokRendah = Instrumen.tok(760f)
+    private var tempo = BPM_MENU
     private val denyut = Instrumen.dum(92f, 60f, 0.17f, 0.8f)
+
+    // ---- ruang (gema pendek) dan pembatas ----
+    private val gema = Array(4) { FloatArray(PANJANG_GEMA[it]) }
+    private val posGema = IntArray(4)
+    private val redamGema = FloatArray(4)
+    private var ikutiEfek = 0f
+    private val tahanKiri = FloatArray(PANDANG)
+    private val tahanKanan = FloatArray(PANDANG)
+    private var posTahan = 0
+    private var tekan = 1f
 
     /** Minta satu bunyi. Aman dipanggil dari thread mana pun. */
     fun bunyikan(data: FloatArray, laju: Float = 1f, keras: Float = 1f, geser: Float = 0f) {
         antre.offer(Permintaan(data, laju.toDouble(), keras, geser.coerceIn(-1f, 1f)))
     }
 
-    private fun mulai(d: FloatArray, l: Double, keras: Float, geser: Float, dariMusik: Boolean, tundaan: Int) {
+    private fun mulai(d: FloatArray, l: Double, keras: Float, geser: Float, dariMusik: Boolean, tundaan: Int, panjang: Int = -1) {
         var slot = -1
         var tertua = 0.0
         for (i in 0 until SUARA) {
@@ -80,6 +88,8 @@ class Pencampur {
         kanan[slot] = keras * min(1f, 1f + geser)
         musik[slot] = dariMusik
         tunda[slot] = tundaan
+        sisa[slot] = panjang
+        lepas[slot] = 1f
     }
 
     /** Isi [frame] pasang sampel kiri-kanan ke [keluar]. */
@@ -91,22 +101,29 @@ class Pencampur {
 
         val s = suasana
         if (s != suasanaLama) {
-            if (suasanaLama == Suasana.DIAM) { langkah = 0; sampaiLangkah = 0 }
+            // Masuk permainan selalu mulai dari pengait lagunya, bukan dari tengah.
+            if (suasanaLama == Suasana.DIAM || s == Suasana.MAIN) { langkah = 0; sampaiLangkah = 0 }
+            if (suasanaLama == Suasana.DIAM) tempo = if (s == Suasana.MENU) BPM_MENU else BPM
             suasanaLama = s
         }
         if (s != Suasana.DIAM) {
             var i = sampaiLangkah
             while (i < frame) {
-                mainkanLangkah(s, i)
-                i += (LAJU * 60.0 / (BPM + (BPM_TEGANG - BPM) * tegang) / 4).toInt()
-                langkah = (langkah + 1) % PANJANG
+                val dasar = if (s == Suasana.MENU) BPM_MENU else BPM + semangat * 2
+                val tuju = dasar + (BPM_TEGANG - dasar) * tegang
+                tempo += (tuju - tempo) * 0.12
+                val lama = LAJU * 60.0 / tempo / 4
+                // Seperenam belas genap sedikit terlambat: dari sinilah pantulannya.
+                mainkanLangkah(s, i + if (langkah % 2 == 1) (lama * AYUNAN).toInt() else 0, lama)
+                i += lama.toInt()
+                langkah = (langkah + 1) % Lagu.PANJANG
             }
             sampaiLangkah = i - frame
         }
 
-        val volTuju = if (s == Suasana.DIAM) 0f else volumeMusik * 0.62f
-        val potongTuju = if (redam) 0.045f else 0.9f
-        val volFx = volumeEfek * 0.85f
+        val volTuju = if (s == Suasana.DIAM) 0f else volumeMusik * GAIN_MUSIK
+        val potongTuju = if (redam) 0.045f else 0.95f
+        val volFx = volumeEfek * GAIN_EFEK
         for (n in 0 until frame) {
             volHalus += (volTuju - volHalus) * 0.0006f
             potong += (potongTuju - potong) * 0.0002f
@@ -121,92 +138,106 @@ class Pencampur {
                 val a = p.toInt()
                 if (a >= d.size - 1) { data[i] = null; continue }
                 val f = (p - a).toFloat()
-                val v = d[a] + (d[a + 1] - d[a]) * f
+                var v = d[a] + (d[a + 1] - d[a]) * f
                 posisi[i] = p + laju[i]
+                if (sisa[i] == 0) {
+                    lepas[i] *= PELEPASAN
+                    if (lepas[i] < 0.004f) { data[i] = null; continue }
+                    v *= lepas[i]
+                } else if (sisa[i] > 0) sisa[i]--
                 if (musik[i]) { mk += v * kiri[i]; mn += v * kanan[i] } else { ek += v * kiri[i]; en += v * kanan[i] }
             }
             saringKiri += potong * (mk - saringKiri)
             saringKanan += potong * (mn - saringKanan)
-            // tanh sebagai pembatas: ledakan bom di tengah musik ramai tidak pecah.
-            keluar[n * 2] = (tanh(saringKiri * volHalus + ek * volFx) * 30000f).toInt().toShort()
-            keluar[n * 2 + 1] = (tanh(saringKanan * volHalus + en * volFx) * 30000f).toInt().toShort()
+            ek *= volFx
+            en *= volFx
+
+            // Musik menepi sebentar saat ada efek, supaya ketukan pemain selalu paling jelas.
+            val kerasEfek = max(abs(ek), abs(en))
+            ikutiEfek += (kerasEfek - ikutiEfek) * if (kerasEfek > ikutiEfek) 0.01f else 0.00012f
+            val tepi = volHalus * (1f - 0.38f * min(1f, ikutiEfek * 1.6f))
+            val lk = saringKiri * tepi
+            val ln = saringKanan * tepi
+
+            // Ruang kecil di sekeliling semuanya, supaya rekaman yang beda-beda terasa sekamar.
+            val g0 = gema[0][posGema[0]]
+            val g1 = gema[1][posGema[1]]
+            val g2 = gema[2][posGema[2]]
+            val g3 = gema[3][posGema[3]]
+            val masukKiri = (lk + ek * 0.6f) * 0.32f
+            val masukKanan = (ln + en * 0.6f) * 0.32f
+            serapGema(0, masukKiri + (g0 + g1 + g2 + g3) * PANTUL)
+            serapGema(1, masukKanan + (g0 - g1 + g2 - g3) * PANTUL)
+            serapGema(2, masukKiri + (g0 + g1 - g2 - g3) * PANTUL)
+            serapGema(3, masukKanan + (g0 - g1 - g2 + g3) * PANTUL)
+
+            tulis(keluar, n, lk + ek + (g0 + g2) * 0.3f, ln + en + (g1 + g3) * 0.3f)
         }
     }
 
-    private fun mainkanLangkah(s: Suasana, o: Int) {
-        val bar = langkah / 16
-        val d = langkah % 16
-        val akor = PROGRESI[bar]
+    private fun serapGema(i: Int, v: Float) {
+        redamGema[i] += (v - redamGema[i]) * 0.55f
+        val g = gema[i]
+        g[posGema[i]] = redamGema[i]
+        posGema[i] = if (posGema[i] + 1 == g.size) 0 else posGema[i] + 1
+    }
+
+    /**
+     * Pembatas yang melihat ke depan 2,7 ms.
+     *
+     * Puncak yang mau lewat sudah ditekan sebelum ia sampai, jadi lagunya bisa
+     * dibuat keras tanpa pecah, dan tanpa bengek seperti kalau hanya dipotong.
+     */
+    private fun tulis(keluar: ShortArray, n: Int, kiri: Float, kanan: Float) {
+        val puncak = max(abs(kiri), abs(kanan))
+        val tuju = if (puncak > BATAS) BATAS / puncak else 1f
+        if (tuju < tahanTekan) { tahanTekan = tuju; lamaTahan = PANDANG } else if (lamaTahan > 0) lamaTahan-- else tahanTekan += (1f - tahanTekan) * 0.00035f
+        tekan += (tahanTekan - tekan) * if (tahanTekan < tekan) 0.045f else 0.004f
+        val a = tahanKiri[posTahan] * tekan
+        val b = tahanKanan[posTahan] * tekan
+        tahanKiri[posTahan] = kiri
+        tahanKanan[posTahan] = kanan
+        posTahan = if (posTahan + 1 == PANDANG) 0 else posTahan + 1
+        keluar[n * 2] = (halus(a) * 32000f).toInt().toShort()
+        keluar[n * 2 + 1] = (halus(b) * 32000f).toInt().toShort()
+    }
+
+    private var tahanTekan = 1f
+    private var lamaTahan = 0
+
+    /** Jaring terakhir: lurus sampai 0,9, melengkung sesudahnya, tidak pernah lewat 1. */
+    private fun halus(v: Float): Float {
+        val x = abs(v)
+        if (x <= 0.9f) return v
+        val y = 0.9f + 0.1f * tanh((x - 0.9f) * 10f)
+        return if (v < 0) -y else y
+    }
+
+    private fun mainkanLangkah(s: Suasana, o: Int, lama: Double) {
         val menu = s == Suasana.MENU
         val lapis = if (menu) 0 else semangat + 1
-
-        // Alas akor: tebal di menu, tipis saat bermain.
-        if (d == 0) mulai(alas[akor], 1.0, if (menu) 0.34f else 0.16f, 0f, true, o)
-
-        // Bas.
-        if (menu) {
-            if (d == 0) mulai(bas[akor], 1.0, 0.42f, 0f, true, o)
-        } else {
-            if (d == 0 || d == 6 || d == 10) mulai(bas[akor], 1.0, 0.55f, 0f, true, o)
-            if (d == 14) mulai(basLima[akor], 1.0, 0.4f, 0f, true, o)
-        }
-
-        // Melodi marimba.
-        val nada = MELODI[langkah]
-        if (nada >= 0 && (!menu || langkah % 4 == 0)) {
-            mulai(marimba[nada], 1.0, if (menu) 0.26f else 0.34f, -0.18f, true, o)
-        }
-
-        // Iringan petik dari nada akor, di sela ketukan.
-        if (lapis >= 1 && d % 4 == 2) {
-            val i = ARPEGIO[akor][(langkah / 4) % 3]
-            mulai(petik[i], 1.0, 0.2f, 0.35f, true, o)
-        }
-        // Combo 5+: arpeggio jadi rapat, ketukan kayu masuk.
-        if (lapis >= 2) {
-            if (d % 2 == 1) mulai(petik[ARPEGIO[akor][(langkah / 2) % 3]], 2.0, 0.13f, 0.5f, true, o)
-            if (d % 4 == 2) mulai(tok, 1.0, 0.3f, 0.2f, true, o)
-        }
-        // Combo 10+: kick penuh.
-        if (lapis >= 3) {
-            if (d % 4 == 0) mulai(kick, 1.0, 0.75f, 0f, true, o)
-            if (d == 4 || d == 12) mulai(tokRendah, 1.0, 0.5f, -0.1f, true, o)
-        } else if (lapis >= 1 && d % 8 == 0) {
-            mulai(kick, 1.0, 0.4f, 0f, true, o)
-        }
-        // Combo 20+: denting tinggi menari di atasnya.
-        if (lapis >= 4 && d % 4 == 0) {
-            mulai(marimba[ARPEGIO[akor][(langkah / 4) % 3]], 2.0, 0.2f, 0.4f, true, o)
+        for (b in lagu.langkah[langkah]) {
+            if (b.dari > lapis || (b.menuSaja && !menu)) continue
+            mulai(b.data, b.laju, b.keras, b.geser, true, o, if (b.panjang > 0) (b.panjang * lama * 0.92).toInt() else -1)
         }
         // Nyaris kalah: degup jantung.
-        if (tegang > 0.5f && (d % 8 == 0 || d % 8 == 2)) {
-            mulai(denyut, 1.0, 0.85f * tegang, 0f, true, o)
-        }
+        val d = langkah % 16
+        if (tegang > 0.5f && (d % 8 == 0 || d % 8 == 2)) mulai(denyut, 1.0, 0.8f * tegang, 0f, true, o)
     }
 
     private companion object {
-        const val SUARA = 40
-        const val BPM = 116.0
-        const val BPM_TEGANG = 140.0
-        const val PANJANG = 128
-
-        // C mayor pentatonik dari G4 sampai E6.
-        val NADA = floatArrayOf(392f, 440f, 523.25f, 587.33f, 659.25f, 783.99f, 880f, 1046.5f, 1174.66f, 1318.51f)
-        // Akor I, V, vi, IV, urutan yang sama dengan versi web.
-        val AKAR = floatArrayOf(65.41f, 98f, 110f, 87.31f)
-        val AKOR = arrayOf(
-            floatArrayOf(261.63f, 329.63f, 392f),
-            floatArrayOf(246.94f, 293.66f, 392f),
-            floatArrayOf(261.63f, 329.63f, 440f),
-            floatArrayOf(261.63f, 349.23f, 440f),
-        )
-        val ARPEGIO = arrayOf(intArrayOf(2, 4, 5), intArrayOf(0, 3, 5), intArrayOf(1, 2, 4), intArrayOf(1, 2, 6))
-        val PROGRESI = intArrayOf(0, 1, 2, 3, 0, 1, 3, 1)
-
-        // Delapan bar, satu angka per seperenam belas; -1 diam.
-        val MELODI: IntArray = listOf(
-            "4..5..4.2...3.2.", "3..4..3.0...2...", "2..4..5.6...5.4.", "6..5..4.2.......",
-            "4..5..7.5...4.5.", "8..7..5.3...4...", "6..6.5.4..2.3.4.", "3...5...3...0...",
-        ).joinToString("").map { if (it == '.') -1 else it.digitToInt() }.toIntArray()
+        const val SUARA = 56
+        const val BPM_MENU = 114.0
+        const val BPM = 126.0
+        const val BPM_TEGANG = 148.0
+        const val AYUNAN = 0.16
+        const val GAIN_MUSIK = 0.62f
+        const val GAIN_EFEK = 1.05f
+        const val BATAS = 0.88f
+        const val PANDANG = 128
+        const val PANTUL = 0.36f
+        /** Kira-kira 45 ms sampai hening setelah not dilepas. */
+        const val PELEPASAN = 0.9975f
+        val PANJANG_GEMA = intArrayOf(1103, 1429, 1777, 2131)
     }
 }

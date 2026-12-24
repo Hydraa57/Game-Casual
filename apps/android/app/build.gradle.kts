@@ -137,6 +137,7 @@ dependencies {
     implementation(libs.coroutines.android)
     implementation(libs.okhttp)
 
+    testImplementation(libs.okhttp.mockwebserver)
     testImplementation(platform(libs.compose.bom))
     testImplementation(libs.junit)
     testImplementation(libs.test.ext)

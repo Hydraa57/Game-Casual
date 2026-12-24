@@ -57,6 +57,12 @@ import androidx.compose.ui.unit.sp
 import com.pixelmatrix.engine.Rules
 import com.pixelmatrix.game.BuildConfig
 import com.pixelmatrix.game.LocalAlat
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import kotlinx.coroutines.delay
+import kotlin.math.exp
 import com.pixelmatrix.game.R
 import com.pixelmatrix.game.gambar.Ikon
 import com.pixelmatrix.game.gambar.Wajah
@@ -92,7 +98,7 @@ private val BIRU = Color(0xFF4D9BE6)
 private val MERAH = Color(0xFFE43B44)
 
 @Composable
-fun LayarOnline(onKeluar: () -> Unit, ruangAwal: RuangOnline? = null) {
+fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, ruangAwal: RuangOnline? = null) {
     val alat = LocalAlat.current
     val ruang = ruangAwal ?: remember {
         val h = Handler(Looper.getMainLooper())
@@ -102,6 +108,10 @@ fun LayarOnline(onKeluar: () -> Unit, ruangAwal: RuangOnline? = null) {
     DisposableEffect(ruang) {
         ruang.buka()
         onDispose { ruang.tutup() }
+    }
+    LifecycleResumeEffect(ruang) {
+        ruang.dibukaLagi()
+        onPauseOrDispose { }
     }
     LaunchedEffect(Unit) { if (ruang.match == null) alat.suara.suasana(Suasana.MENU) }
 
@@ -120,7 +130,23 @@ fun LayarOnline(onKeluar: () -> Unit, ruangAwal: RuangOnline? = null) {
         when {
             room != null && match != null -> LayarMatch(ruang, match) { yakinKeluar = true }
             room != null -> Lobby(ruang, room) { yakinKeluar = true }
+            // Selama belum tersambung, tidak ada formulir sama sekali: mengisi
+            // nama dan kode lalu tahu servernya belum siap itu mengesalkan.
+            ruang.sambungan != Sambungan.TERSAMBUNG -> Gerbang(ruang, onKeluar, onMainLain)
             else -> PintuMasuk(ruang, onKeluar)
+        }
+        // Lobby yang sinyalnya putus ditutup dulu. Tombol di bawahnya tidak akan
+        // sampai ke server, dan daftar pemainnya sudah tidak bisa dipercaya.
+        Lapisan(room != null && match == null && ruang.sambungan != Sambungan.TERSAMBUNG && !yakinKeluar) {
+            Kartu(Modifier.fillMaxWidth(), PaddingValues(20.dp)) {
+                Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Piko(Wajah.KAGET, 72.dp)
+                    Teks(stringResource(R.string.menyambung_lagi), judul(23.sp), rata = TextAlign.Center)
+                    Teks(stringResource(if (ruang.tahap == Tahap.HP_OFFLINE) R.string.hp_offline_isi else R.string.kursi_ditahan), badan(15.sp), warna = LocalTema.current.teksRedup, rata = TextAlign.Center)
+                    BilahTunggu(ruang)
+                    TombolLembut(stringResource(R.string.keluar), { yakinKeluar = true }, Modifier.fillMaxWidth())
+                }
+            }
         }
         Lapisan(yakinKeluar) {
             Kartu(Modifier.fillMaxWidth(), PaddingValues(20.dp)) {
@@ -135,6 +161,97 @@ fun LayarOnline(onKeluar: () -> Unit, ruangAwal: RuangOnline? = null) {
                 }
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------- gerbang
+
+/** Detik yang sudah dihabiskan menunggu sambungan. */
+@Composable
+private fun detikMenunggu(ruang: RuangOnline): Float {
+    var detik by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(ruang) {
+        while (true) {
+            detik = (System.nanoTime() - ruang.mulaiMenunggu) / 1e9f
+            delay(120)
+        }
+    }
+    return detik
+}
+
+/**
+ * Bilah yang terus maju tapi tidak pernah penuh sebelum waktunya.
+ *
+ * Lamanya bangun tidak bisa diketahui dari sini, jadi bilahnya mengikuti waktu
+ * bangun yang biasa (semenit) dan makin pelan, bukan berpura-pura tahu.
+ */
+@Composable
+private fun BilahTunggu(ruang: RuangOnline) {
+    val t = LocalTema.current
+    val detik = detikMenunggu(ruang)
+    val lama = if (ruang.tahap == Tahap.MEMBANGUNKAN) 32f else 5f
+    BilahPixel(if (ruang.tahap == Tahap.HP_OFFLINE) 0f else 0.96f * (1f - exp(-detik / lama)), 18, t.aksen, Modifier.fillMaxWidth(), 14.dp)
+}
+
+/** Ruang tunggu sebelum pintu masuk: tidak ada yang bisa masuk room sebelum servernya menjawab. */
+@Composable
+private fun Gerbang(ruang: RuangOnline, onKeluar: () -> Unit, onMainLain: () -> Unit) {
+    val t = LocalTema.current
+    val tahap = ruang.tahap
+    val putus = tahap == Tahap.HP_OFFLINE
+    Halaman(stringResource(R.string.mode_online), onKeluar) {
+        ruang.galat?.takeIf { it == "SEAT_LOST" }?.let { KartuGalat(ruang, it) }
+        Kartu(Modifier.fillMaxWidth(), PaddingValues(20.dp)) {
+            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                Piko(if (putus) Wajah.SEDIH else Wajah.KEDIP, 84.dp)
+                Teks(
+                    stringResource(
+                        when {
+                            putus -> R.string.hp_offline
+                            ruang.diperbarui -> R.string.server_diperbarui
+                            tahap == Tahap.MEMBANGUNKAN -> R.string.server_bangun
+                            else -> R.string.menyambungkan
+                        },
+                    ),
+                    judul(23.sp), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, rata = TextAlign.Center,
+                )
+                Teks(
+                    stringResource(
+                        when {
+                            putus -> R.string.hp_offline_isi
+                            tahap == Tahap.MEMBANGUNKAN -> R.string.server_bangun_isi
+                            else -> R.string.menyambungkan_isi
+                        },
+                    ),
+                    badan(15.sp), warna = t.teksRedup, rata = TextAlign.Center,
+                )
+                if (!putus) {
+                    BilahTunggu(ruang)
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        BarisTahap(stringResource(R.string.tahap_server), selesai = tahap == Tahap.MEMERIKSA, jalan = tahap != Tahap.MEMERIKSA)
+                        BarisTahap(stringResource(R.string.tahap_cek), selesai = false, jalan = tahap == Tahap.MEMERIKSA)
+                        BarisTahap(stringResource(R.string.tahap_masuk), selesai = false, jalan = false)
+                    }
+                }
+            }
+        }
+        if (putus) Tombol(stringResource(R.string.coba_lagi), ruang::cobaLagi, Modifier.fillMaxWidth(), ikon = Ikon.ULANG, besar = true)
+        if (putus || tahap == Tahap.MEMBANGUNKAN) {
+            TombolLembut(stringResource(R.string.main_kilat_dulu), onMainLain, Modifier.fillMaxWidth(), Ikon.MAIN)
+            if (!putus) Teks(stringResource(R.string.main_kilat_dulu_isi), badan(13.sp), Modifier.fillMaxWidth(), warna = t.teksRedup, rata = TextAlign.Center)
+        }
+    }
+}
+
+@Composable
+private fun BarisTahap(nama: String, selesai: Boolean, jalan: Boolean) {
+    val t = LocalTema.current
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val kotak = if (selesai) Color(0xFF63C74D) else if (jalan) t.aksen else t.permukaanTinggi
+        Box(Modifier.width(18.dp).height(18.dp).clip(RoundedCornerShape(5.dp)).background(kotak), contentAlignment = Alignment.Center) {
+            if (selesai) IkonPixel(Ikon.CENTANG, Color.White, 11.dp)
+        }
+        Teks(nama, badan(15.sp, jalan), Modifier.padding(start = 11.dp), warna = if (jalan || selesai) t.teks else t.teksRedup)
     }
 }
 
@@ -242,35 +359,35 @@ private fun Isian(nilai: String, onUbah: (String) -> Unit, label: String, contoh
 
 @Composable
 private fun LampuSambungan(ruang: RuangOnline) {
+    val ping = ruang.room?.players?.find { it.id == ruang.saya }?.latencyMs?.roundToInt() ?: ruang.pingMs
     val (warna, teks) = when (ruang.sambungan) {
-        Sambungan.TERSAMBUNG -> Color(0xFF63C74D) to R.string.tersambung
-        Sambungan.MENYAMBUNG -> Color(0xFFFFC531) to R.string.menyambung
-        Sambungan.PUTUS -> Color(0xFFFF5C6A) to R.string.terputus
+        Sambungan.TERSAMBUNG -> (if ((ping ?: 0) > PING_LAMBAT) Color(0xFFFFC531) else Color(0xFF63C74D)) to
+            if (ping == null) stringResource(R.string.tersambung) else "$ping ms"
+        Sambungan.MENYAMBUNG -> Color(0xFFFFC531) to stringResource(R.string.menyambung)
+        Sambungan.PUTUS -> Color(0xFFFF5C6A) to stringResource(R.string.terputus)
     }
     Row(verticalAlignment = Alignment.CenterVertically) {
         Box(Modifier.width(12.dp).height(12.dp).clip(RoundedCornerShape(3.dp)).background(warna))
-        Teks(stringResource(teks), badan(14.sp, true), Modifier.padding(start = 7.dp), warna = LocalTema.current.teksRedup)
+        Teks(teks, badan(14.sp, true), Modifier.padding(start = 7.dp), warna = LocalTema.current.teksRedup)
+    }
+}
+
+/** Di atas ini ketukan terasa telat; pemain diberi tahu sebelum masuk, bukan sesudah kalah. */
+private const val PING_LAMBAT = 250
+
+@Composable
+private fun KartuGalat(ruang: RuangOnline, galat: String) {
+    Kartu(Modifier.fillMaxWidth().clickable { ruang.galat = null }, warna = Color(0xFF9C2430)) {
+        Teks(stringResource(pesanGalat(galat)), badan(15.sp, true), warna = Color.White)
     }
 }
 
 @Composable
 private fun KabarSambungan(ruang: RuangOnline) {
-    val t = LocalTema.current
-    val galat = ruang.galat
-    if (galat != null) {
-        Kartu(Modifier.fillMaxWidth().clickable { ruang.galat = null }, warna = Color(0xFF9C2430)) {
-            Teks(stringResource(pesanGalat(galat)), badan(15.sp, true), warna = Color.White)
-        }
-    }
-    if (ruang.sambungan != Sambungan.TERSAMBUNG) {
+    ruang.galat?.let { KartuGalat(ruang, it) }
+    if (ruang.room == null && (ruang.pingMs ?: 0) > PING_LAMBAT) {
         Kartu(Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Piko(Wajah.KEDIP, 50.dp)
-                Column(Modifier.padding(start = 14.dp)) {
-                    Teks(stringResource(if (ruang.diperbarui) R.string.server_diperbarui else R.string.server_bangun), judul(16.sp))
-                    Teks(stringResource(R.string.server_bangun_isi), badan(14.sp), warna = t.teksRedup)
-                }
-            }
+            Teks(stringResource(R.string.koneksi_lambat, ruang.pingMs ?: 0), badan(15.sp), warna = LocalTema.current.teks)
         }
     }
 }
@@ -285,6 +402,7 @@ private fun pesanGalat(kode: String): Int = when (kode) {
     "NOT_ENOUGH_PLAYERS" -> R.string.galat_belum_siap
     "TEAM_FULL" -> R.string.galat_tim_penuh
     "UNEVEN_TEAMS" -> R.string.galat_tim_timpang
+    "BELUM_NYAMBUNG" -> R.string.galat_belum_nyambung
     "SEAT_LOST", "NOT_IN_ROOM" -> R.string.galat_kursi_hangus
     else -> R.string.galat_umum
 }
@@ -390,8 +508,8 @@ private fun BarisPemain(ruang: RuangOnline, room: KeadaanRoom, p: Pemain, sempit
             val ket = when {
                 p.bot != null -> stringResource(R.string.bot_angka, stringResource(namaBot(p.bot)))
                 !p.connected -> stringResource(R.string.terputus)
-                p.id == room.hostId -> stringResource(R.string.host)
-                else -> null
+                p.id == room.hostId -> stringResource(R.string.host) + (p.latencyMs?.let { " · ${it.roundToInt()} ms" } ?: "")
+                else -> p.latencyMs?.let { "${it.roundToInt()} ms" }
             }
             if (ket != null) Teks(ket, badan(13.sp, true), warna = t.teksRedup)
         }

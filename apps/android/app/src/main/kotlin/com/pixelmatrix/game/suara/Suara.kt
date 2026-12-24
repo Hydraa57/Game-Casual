@@ -16,6 +16,7 @@ import kotlin.math.max
  * [Pencampur] dari thread berprioritas audio.
  */
 class Suara(context: Context) {
+    private val aset = context.applicationContext.assets
     private val pengelola = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val atribut = AudioAttributes.Builder()
         .setUsage(AudioAttributes.USAGE_GAME)
@@ -27,7 +28,7 @@ class Suara(context: Context) {
 
     @Volatile private var jalan = false
     private var pekerja: Thread? = null
-    private var volumeMusik = 0.6f
+    private var volumeMusik = 0.8f
     private var volumeEfek = 0.9f
     private var suasana = Suasana.DIAM
     /** Lagu pemain sendiri (Spotify dan kawan-kawan) menang atas musik game. */
@@ -44,7 +45,7 @@ class Suara(context: Context) {
         // Merakit semua bunyi makan ratusan milidetik; jangan ditanggung thread UI.
         Thread({
             efek = Array(Efek.entries.size) { KamusEfek.buat(Efek.entries[it]) }
-            pencampur = Pencampur()
+            pencampur = Pencampur(aset.open("suara/sampel.bin").use(Sampel::baca))
             terapkan()
         }, "rakit-suara").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
     }

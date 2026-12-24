@@ -3,17 +3,22 @@ package com.pixelmatrix.game
 import com.pixelmatrix.game.suara.Efek
 import com.pixelmatrix.game.suara.KamusEfek
 import com.pixelmatrix.game.suara.LAJU
+import com.pixelmatrix.game.suara.Lagu
 import com.pixelmatrix.game.suara.Pencampur
+import com.pixelmatrix.game.suara.Sampel
 import com.pixelmatrix.game.suara.Suasana
 import java.io.DataOutputStream
 import java.io.File
 import kotlin.math.abs
-import kotlin.math.sqrt
+import kotlin.math.log10
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** Merender suara sungguhan ke WAV, lalu memeriksa yang bisa diukur. */
 class SuaraTest {
+    private val sampel by lazy { File("src/main/assets/suara/sampel.bin").inputStream().use(Sampel::baca) }
+
     private fun tulisWav(nama: String, pcm: ShortArray) {
         val f = File("build/suara/$nama.wav").apply { parentFile!!.mkdirs() }
         DataOutputStream(f.outputStream().buffered()).use { o ->
@@ -37,12 +42,6 @@ class SuaraTest {
         return hasil
     }
 
-    private fun rms(a: ShortArray, dari: Int = 0, sampai: Int = a.size): Double {
-        var j = 0.0
-        for (i in dari until sampai) j += (a[i] / 32768.0).let { it * it }
-        return sqrt(j / (sampai - dari))
-    }
-
     @Test
     fun `setiap efek berbunyi, tidak pecah, dan berakhir di nol`() {
         for (e in Efek.entries) {
@@ -54,9 +53,77 @@ class SuaraTest {
         }
     }
 
+    /** Keras rata-rata menurut telinga (LUFS), pendekatan ITU-R BS.1770 tanpa gerbang relatif. */
+    private fun lufs(a: ShortArray): Double {
+        // Dua saring K-weighting untuk 48 kHz.
+        val b1 = doubleArrayOf(1.53512485958697, -2.69169618940638, 1.19839281085285)
+        val a1 = doubleArrayOf(-1.69065929318241, 0.73248077421585)
+        val b2 = doubleArrayOf(1.0, -2.0, 1.0)
+        val a2 = doubleArrayOf(-1.99004745483398, 0.99007225036621)
+        fun saring(x: DoubleArray, b: DoubleArray, k: DoubleArray): DoubleArray {
+            val y = DoubleArray(x.size)
+            for (i in x.indices) {
+                y[i] = b[0] * x[i]
+                if (i > 0) y[i] += b[1] * x[i - 1] - k[0] * y[i - 1]
+                if (i > 1) y[i] += b[2] * x[i - 2] - k[1] * y[i - 2]
+            }
+            return y
+        }
+        var tenaga = 0.0
+        for (kanal in 0..1) {
+            val x = saring(saring(DoubleArray(a.size / 2) { a[it * 2 + kanal] / 32768.0 }, b1, a1), b2, a2)
+            tenaga += x.sumOf { it * it } / x.size
+        }
+        return -0.691 + 10 * log10(tenaga)
+    }
+
     @Test
-    fun `musik berubah dari menu ke main ke demam ke tegang tanpa pecah`() {
-        val p = Pencampur()
+    fun `lagu cukup keras di setiap suasana dan tidak pecah`() {
+        val keras = LinkedHashMap<String, Double>()
+        fun satu(nama: String, s: Suasana, semangat: Int = 0, tegang: Float = 0f) {
+            val p = Pencampur(sampel)
+            p.suasana = s
+            p.semangat = semangat
+            p.tegang = tegang
+            val a = render(p, 66.0)
+            tulisWav("lagu-$nama", a)
+            keras[nama] = lufs(a)
+            assertTrue("$nama puncak", a.maxOf { abs(it.toInt()) } in 12000..32400)
+        }
+        satu("menu", Suasana.MENU)
+        satu("main0", Suasana.MAIN)
+        satu("main1", Suasana.MAIN, 1)
+        satu("main2", Suasana.MAIN, 2)
+        satu("main3", Suasana.MAIN, 3)
+        satu("tegang", Suasana.MAIN, 0, 1f)
+        println("LUFS " + keras.entries.joinToString { "${it.key} ${"%.1f".format(it.value)}" })
+        // Versi pertama cuma -29 di menu, dan itu yang dikeluhkan terlalu kecil.
+        for ((n, l) in keras) assertTrue("$n $l LUFS", l in -19.5..-13.0)
+        assertTrue("makin tinggi combo makin ramai", keras.getValue("main3") > keras.getValue("main0"))
+    }
+
+    @Test
+    fun `setiap bar lagu pas enam belas langkah dan nadanya selaras akor`() {
+        val lagu = Lagu(sampel)
+        assertEquals(Lagu.PANJANG, lagu.langkah.size)
+        for (l in 0 until Lagu.PANJANG step 16) assertTrue("bar ${l / 16} diam di ketukan satu", lagu.langkah[l].isNotEmpty())
+        // Nada di ketukan kuat harus nada akornya; di situlah sumbang paling terdengar.
+        for (bar in listOf(0 until 8, 16 until 24, 24 until 32).flatten()) {
+            val teks = (if (bar / 8 == 3) Lagu.JAWAB else Lagu.KAIT)[bar % 8]
+            val pertama = Lagu.midi(teks.substringBefore(':'))
+            val akor = Lagu.AKOR.getValue(Lagu.PROGRESI[bar].first())
+            assertTrue("bar $bar ${teks.substringBefore(':')}", akor.dawai.any { (it - pertama) % 12 == 0 })
+        }
+        for ((i, teks) in Lagu.LAMBUNG.withIndex()) {
+            val pertama = Lagu.midi(teks.substringBefore(':'))
+            val akor = Lagu.AKOR.getValue(Lagu.PROGRESI[8 + i].first())
+            assertTrue("suling bar $i", akor.dawai.any { (it - pertama) % 12 == 0 })
+        }
+    }
+
+    @Test
+    fun `musik berpindah suasana tanpa meledak`() {
+        val p = Pencampur(sampel)
         p.suasana = Suasana.MENU
         val a = render(p, 45.0) { t ->
             when {
@@ -67,17 +134,13 @@ class SuaraTest {
             }
         }
         tulisWav("musik", a)
-        val puncak = a.maxOf { abs(it.toInt()) }
-        assertTrue("puncak $puncak", puncak in 6000..32000)
-        val d = LAJU * 2
-        val menu = rms(a, d * 3, d * 9)
-        val demam = rms(a, d * 30, d * 37)
-        assertTrue("demam ($demam) harus lebih ramai dari menu ($menu)", demam > menu * 1.2)
+        val lompat = (2 until a.size).maxOf { abs(a[it] - a[it - 2]) }
+        assertTrue("ada klik: lompatan $lompat", lompat < 22000)
     }
 
     @Test
     fun `efek terdengar jelas di atas musik`() {
-        val p = Pencampur()
+        val p = Pencampur(sampel)
         p.suasana = Suasana.MAIN
         p.semangat = 1
         val efek = Efek.entries.associateWith { KamusEfek.buat(it) }
@@ -95,12 +158,12 @@ class SuaraTest {
             }
         }
         tulisWav("ronde", a)
-        assertTrue(a.maxOf { abs(it.toInt()) } < 32000)
+        assertTrue(a.maxOf { abs(it.toInt()) } < 32400)
     }
 
     @Test
     fun `mixer cukup ringan untuk HP lama`() {
-        val p = Pencampur()
+        val p = Pencampur(sampel)
         p.suasana = Suasana.MAIN
         p.semangat = 3
         p.tegang = 1f

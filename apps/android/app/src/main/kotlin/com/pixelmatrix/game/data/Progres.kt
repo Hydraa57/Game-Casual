@@ -74,7 +74,7 @@ data class MisiHarian(
 
 @Serializable
 data class Setelan(
-    val musik: Float = 0.6f,
+    val musik: Float = 0.8f,
     val efek: Float = 0.9f,
     val getar: Boolean = true,
     val kurangiGerak: Boolean = false,

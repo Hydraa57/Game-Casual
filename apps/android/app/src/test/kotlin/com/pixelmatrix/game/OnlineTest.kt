@@ -85,7 +85,7 @@ class OnlineTest {
     fun `pintu masuk tergambar walau server tidak ada`() {
         val j = Jalur()
         val r = RuangOnline(alat, j.soket("http://127.0.0.1:9"))
-        aturan.potret("online-masuk", alat, 900) { LayarOnline({}, r) }
+        aturan.potret("online-masuk", alat, 900) { LayarOnline({}, ruangAwal = r) }
     }
 
     @Test
@@ -133,7 +133,7 @@ class OnlineTest {
             jempolA.tekan(); jempolB.tekan()
         }
         assertTrue("skor bergerak", j.putar(45.0, tiap) { (a.match?.hud?.skor ?: 0) > 150 && a.pixels.size >= 2 })
-        aturan.potret("online-match", alat, 60, true) { LayarOnline({}, a) }
+        aturan.potret("online-match", alat, 60, true) { LayarOnline({}, ruangAwal = a) }
 
         assertTrue("match selesai", j.putar(120.0, tiap) { a.hasil != null && b.hasil != null })
         assertEquals(a.hasil!!.ranking.map { it.score }, b.hasil!!.ranking.map { it.score })
@@ -174,6 +174,6 @@ class OnlineTest {
         assertTrue(j.putar(5.0) { a.room != null })
         a.tambahBot("medium"); assertTrue(j.putar(5.0) { a.room!!.players.size == 2 })
         a.tambahBot("hard"); assertTrue(j.putar(5.0) { a.room!!.players.size == 3 })
-        aturan.potret("online-lobby", alat, 900) { LayarOnline({}, a) }
+        aturan.potret("online-lobby", alat, 900) { LayarOnline({}, ruangAwal = a) }
     }
 }
