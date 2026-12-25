@@ -129,6 +129,35 @@ describe('cari lawan lewat koneksi sungguhan', () => {
     expect(again).toMatchObject({ ok: true, data: { players: 1 } });
   });
 
+  it('orang asing bisa bereaksi setelah match selesai, tapi tidak bisa berkirim teks', async () => {
+    const [a, b] = await Promise.all([client(), client()]);
+    const seats = [matched(a!), matched(b!)];
+    await a!.emitWithAck('queue:join', { nickname: 'Budi', avatar: 'fox' });
+    await b!.emitWithAck('queue:join', { nickname: 'Naya', avatar: 'cat' });
+    const [seatA] = await Promise.all(seats);
+    await wait(INTRO_MS + 60);
+    const seen: string[] = [];
+    b!.on('match:reaction', ({ playerId, reaction }) => {
+      expect(playerId).toBe(seatA!.playerId);
+      seen.push(reaction);
+    });
+
+    a!.emit('match:react', { reaction: 'api' });
+    await wait(40);
+    expect(seen, 'selama bermain diabaikan').toEqual([]);
+
+    started[0]!.setStatus('finished');
+    a!.emit('match:react', { reaction: 'haha' });
+    a!.emit('match:react', { reaction: 'kasar' as 'haha' });
+    for (let i = 0; i < 20; i += 1) a!.emit('match:react', { reaction: 'jempol' });
+    await wait(80);
+    expect(seen).toHaveLength(6);
+    expect(seen.slice(0, 2)).toEqual(['haha', 'jempol']);
+
+    const chat = await a!.emitWithAck('chat:send', { text: 'halo' });
+    expect(chat.ok).toBe(false);
+  }, 15_000);
+
   it('koneksi yang putus tidak tertinggal di antrean', async () => {
     const a = await client();
     await a.emitWithAck('queue:join', { nickname: 'Ani', avatar: 'cat' });

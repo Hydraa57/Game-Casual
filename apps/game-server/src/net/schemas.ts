@@ -9,6 +9,7 @@ import {
   NICKNAME_MAX_LENGTH,
   NICKNAME_MIN_LENGTH,
   TEAM_IDS,
+  REACTION_IDS,
 } from '@pixelmatrix/shared';
 // Bentuk `* as z` yang membuat bagian zod yang tidak dipakai (puluhan bahasa pesan
 // galat) bisa dibuang saat server disatukan jadi satu berkas.
@@ -107,6 +108,8 @@ export const reconnectSchema = z.object({
  *
  * `trim` lalu `min(1)` menutup pesan yang isinya cuma spasi.
  */
+export const reactSchema = z.object({ reaction: z.enum(REACTION_IDS) });
+
 export const chatSchema = z.object({
   text: z
     .string()

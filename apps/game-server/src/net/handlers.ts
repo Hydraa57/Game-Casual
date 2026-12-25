@@ -1,10 +1,14 @@
 import type { Server, Socket } from 'socket.io';
 import { randomUUID } from 'node:crypto';
 import {
+  BOT_REACTION_DELAY_MS,
   CHAT_RATE_MAX,
   CHAT_RATE_WINDOW_MS,
   PING_INTERVAL_MS,
   PING_TIMEOUT_MS,
+  REACTION_IDS,
+  REACTION_RATE_MAX,
+  REACTION_RATE_WINDOW_MS,
   RECONNECT_GRACE_MS,
 } from '@pixelmatrix/shared';
 import type {
@@ -27,6 +31,7 @@ import {
   createRoomSchema,
   joinQueueSchema,
   joinRoomSchema,
+  reactSchema,
   readySchema,
   setTeamSchema,
   reconnectSchema,
@@ -144,6 +149,7 @@ const evictions = new Map<string, NodeJS.Timeout>();
  * hitungannya.
  */
 const chatLimiter = new RateLimiter(CHAT_RATE_MAX, CHAT_RATE_WINDOW_MS);
+const reactionLimiter = new RateLimiter(REACTION_RATE_MAX, REACTION_RATE_WINDOW_MS);
 
 /**
  * Pasang handler yang tidak bisa menjatuhkan proses.
@@ -355,6 +361,25 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
       return;
     }
     ack(succeed(match.snapshotOf(room)));
+  });
+
+  on(socket, 'match:react', (payload) => {
+    const parsed = reactSchema.safeParse(payload);
+    const playerId = seatOf(socket);
+    const room = roomOfSocket(socket, rooms);
+    if (!parsed.success || playerId === undefined || room?.currentStatus !== 'finished') return;
+    if (!reactionLimiter.allow(playerId, Date.now())) return;
+    io.to(room.code).emit('match:reaction', { playerId, reaction: parsed.data.reaction });
+
+    // Melawan bot tidak harus terasa seperti bicara dengan tembok.
+    const bots = room.allPlayers().filter((player) => player.bot !== null);
+    const bot = bots[Math.floor(Math.random() * bots.length)];
+    if (bot === undefined || Math.random() < 0.35) return;
+    const reaction = REACTION_IDS[Math.floor(Math.random() * REACTION_IDS.length)]!;
+    setTimeout(() => {
+      if (rooms.byCode(room.code) !== room || room.currentStatus !== 'finished') return;
+      io.to(room.code).emit('match:reaction', { playerId: bot.id, reaction });
+    }, BOT_REACTION_DELAY_MS);
   });
 
   on(socket, 'chat:send', (payload, ack) => {
@@ -746,6 +771,7 @@ function evict(playerId: string, { io, rooms, match, sessions }: HandlerDeps): v
   // entri di limiter selamanya. Server yang hidup berhari-hari melayani ribuan
   // pemain — itu kebocoran memori yang tumbuh selama prosesnya hidup.
   chatLimiter.forget(playerId);
+  reactionLimiter.forget(playerId);
 
   if (remaining) {
     io.to(remaining.code).emit('room:state', stateOf(remaining, match));

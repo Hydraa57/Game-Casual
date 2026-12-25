@@ -557,6 +557,19 @@ export const CHAT_RATE_MAX = 5;
 export const CHAT_RATE_WINDOW_MS = 5000;
 
 /**
+ * Reaksi sesudah match. Pilihannya tetap dan tidak ada teks bebas, jadi boleh
+ * dipakai antar orang asing yang dipertemukan acak.
+ */
+export const REACTION_IDS = ['haha', 'jempol', 'api', 'kaget', 'nangis'] as const;
+export type ReactionId = (typeof REACTION_IDS)[number];
+
+/** Reaksi emoji di layar hasil: cukup untuk bercanda, tidak cukup untuk membanjiri. */
+export const REACTION_RATE_MAX = 6;
+export const REACTION_RATE_WINDOW_MS = 4000;
+/** Bot membalas setelah jeda ini, seperti orang yang sempat melihat dulu. */
+export const BOT_REACTION_DELAY_MS = 900;
+
+/**
  * Target skor multiplayer, diukur bukan ditebak.
  *
  * Angka lama (100/150/200) membuat match selesai dalam 23 detik di level 2 —

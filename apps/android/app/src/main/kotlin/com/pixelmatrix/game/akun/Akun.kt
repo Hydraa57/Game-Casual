@@ -103,6 +103,10 @@ class Akun(
     val kunci: String? get() = simpanan.kunci.ifEmpty { null }
     val adaTertunda: Boolean get() = simpanan.antre.isNotEmpty()
 
+    /** Peringkat di satu papan, selama papannya belum mulai dari nol lagi. */
+    fun peringkatDi(mode: Mode, kini: Long = System.currentTimeMillis()): Int? =
+        simpanan.peringkat[mode]?.takeIf { it.sampai > kini }?.peringkat
+
     /** Papan tempat posisinya paling tinggi sekarang, untuk dipajang di beranda. */
     fun peringkatTerbaik(kini: Long = System.currentTimeMillis()): Pair<Mode, PosisiPeringkat>? =
         simpanan.peringkat.entries.filter { it.value.sampai > kini }.minByOrNull { it.value.peringkat }?.toPair()

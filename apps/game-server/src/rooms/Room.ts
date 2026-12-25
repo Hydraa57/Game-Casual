@@ -438,6 +438,9 @@ export class Room {
    */
   canChat(): ChatVerdict {
     if (this.status === 'playing' || this.status === 'countdown') return 'playing';
+    // Orang asing yang dipertemukan acak tidak bisa saling berkirim teks. Kebijakan
+    // privasinya menjanjikan itu; untuk mereka ada reaksi emoji.
+    if (this.quickMatch) return 'tooFewPlayers';
     // Yang dihitung MANUSIA yang tersambung. Bot tidak membaca apa pun, jadi
     // membuka chat karena ada dua bot di lobby sama saja dengan bicara sendiri.
     const humans = this.humanPlayers().filter((player) => player.connected);

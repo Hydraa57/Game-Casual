@@ -393,4 +393,5 @@
     <string name="capai_podium_syarat">Reach the top 3 of a leaderboard with 5 or more players</string>
     <string name="capai_nomor1">Number one</string>
     <string name="capai_nomor1_syarat">Take first place on a leaderboard with 5 or more players</string>
+    <string name="harian_posisi">You\'re #%1$d today with %2$d</string>
 </resources>

@@ -15,6 +15,8 @@ export type {
   PixelClaimedPayload,
   PixelSpawnedPayload,
   QueueStatusPayload,
+  ReactionPayload,
+  ReactPayload,
   ReadyPayload,
   ReconnectPayload,
   ResyncPayload,

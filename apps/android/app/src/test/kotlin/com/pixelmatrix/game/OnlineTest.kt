@@ -228,6 +228,11 @@ class OnlineTest {
         assertTrue(j.putar(10.0) { a.match != null })
         assertTrue(j.putar(200.0, { a.maju(8f); jempol.tekan() }) { a.hasil != null })
         aturan.mainClock.advanceTimeBy(1200)
+        a.kirimReaksi("api")
+        assertTrue("reaksi sendiri kembali lewat server", j.putar(3.0) { a.reaksi[a.saya]?.second == "🔥" })
+        for (i in 1..5) { if (a.reaksi.size > 1) break; a.kirimReaksi("haha"); j.putar(1.4) { a.reaksi.size > 1 } }
+        assertTrue("bot sesekali membalas", a.reaksi.size > 1)
+        aturan.mainClock.advanceTimeBy(420)
         aturan.potretSaja("online-hasil-cari")
         a.tutup()
     }

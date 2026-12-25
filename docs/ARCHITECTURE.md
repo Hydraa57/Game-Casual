@@ -209,6 +209,7 @@ disimpan cuma SHA-256-nya.
 - **Cari lawan** (`queue:join`) mengumpulkan sampai 4 orang, menunggu 4 detik
   setelah orang kedua datang, dan memberi bot kalau 12 detik tidak ada siapa pun.
   Room-nya room biasa dengan `quickMatch: true`: tanpa lobby, mulai sendiri.
+  Di room ini chat ditutup; gantinya lima emoji tetap (`match:react`) sesudah match.
 
 ## 6. Deployment & Skalabilitas
 

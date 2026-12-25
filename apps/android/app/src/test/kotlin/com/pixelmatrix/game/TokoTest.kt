@@ -173,9 +173,21 @@ abstract class GambarHp(private val kode: String) : KerangkaToko() {
     }
 
     @Test fun tiga() {
-        pakai(Tema.SAMUDRA, Kulit.KELERENG)
-        val s = ramai(Mode.KLASIK, 12, 620f, 5)
-        bingkai(3, "Kadang dua warna sekaligus", "Sometimes it wants two colors at once") { LayarSolo(Mode.KLASIK, {}, s) }
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val berkas = java.io.File(app.filesDir, "contoh.json")
+        berkas.writeText("""{"kunci":"contoh","pemain":{"id":"1","name":"Bimo","avatar":"fox"}}""")
+        val akun = com.pixelmatrix.game.akun.Akun(berkas, "http://127.0.0.1:9", { it.run() })
+        alat = Alat(app, akun)
+        pakai(Tema.NILA)
+        val nama = listOf("Naya" to "cat", "raka_12" to "dragon", "Bimo" to "fox", "SiKilat" to "bee", "putri_a" to "unicorn", "JempolSakti" to "octopus", "Wahyu" to "robot", "zaki99" to "shark")
+        val skor = listOf(6240, 5815, 5790, 5120, 4685, 4310, 3975, 3540)
+        val isi = com.pixelmatrix.game.akun.IsiPapan(
+            nama.mapIndexed { i, (n, a) -> com.pixelmatrix.game.akun.BarisPapan(i + 1, n, a, skor[i], n == "Bimo") },
+            com.pixelmatrix.game.akun.PosisiPapan(3, 5790), System.currentTimeMillis() + 190_000_000, 8,
+        )
+        bingkai(3, "Rebut nomor 1 sebelum minggunya habis", "Take number one before the week runs out", 2500, false) {
+            com.pixelmatrix.game.akun.LayarPeringkat(Mode.KLASIK, {}, {}, {}, isi)
+        }
     }
 
     @Test fun empat() {

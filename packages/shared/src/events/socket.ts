@@ -1,3 +1,4 @@
+import type { ReactionId } from '../constants/game';
 import type { BotDifficulty } from '../engine/bot';
 import type {
   AvatarId,
@@ -177,6 +178,14 @@ export interface ChatMessage {
 
 export interface ChatSendPayload {
   readonly text: string;
+}
+
+export interface ReactPayload {
+  readonly reaction: ReactionId;
+}
+
+export interface ReactionPayload extends ReactPayload {
+  readonly playerId: string;
 }
 
 export interface ReconnectPayload {
@@ -435,6 +444,8 @@ export interface ClientToServerEvents {
   'queue:join': (payload: JoinQueuePayload, ack: (result: Ack<QueueStatusPayload>) => void) => void;
   'queue:leave': () => void;
   'game:requestResync': (ack: (result: Ack<ResyncPayload | null>) => void) => void;
+  /** Hanya didengar di layar hasil. Yang kecepatan diabaikan diam-diam. */
+  'match:react': (payload: ReactPayload) => void;
   /**
    * Kirim pesan ke lobby.
    *
@@ -484,6 +495,7 @@ export interface ServerToClientEvents {
   /** Lawan ketemu. Isinya sama dengan balasan `room:join`; match mulai sendiri. */
   'queue:matched': (payload: JoinedRoom) => void;
   'chat:message': (message: ChatMessage) => void;
+  'match:reaction': (payload: ReactionPayload) => void;
   /**
    * Server akan mati sebentar lagi (deploy ulang / restart).
    *

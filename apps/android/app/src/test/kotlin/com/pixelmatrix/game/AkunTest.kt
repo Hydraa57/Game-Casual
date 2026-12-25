@@ -350,7 +350,7 @@ class AkunTest {
     @Test @Config(qualifiers = HP_KECIL) fun akunBaruKecil() = aturan.potret("akun-baru-kecil", alat, 900) { LayarAkun({}) }
     @Test fun akunProfil() { jawab = server; daftar(); aturan.potret("akun-profil", alat, 900) { LayarAkun({}) } }
 
-    @Test @Config(qualifiers = HP_KECIL) fun berandaBerakun() { jawab = server; daftar(); akun.papan(Mode.KLASIK, false, 0) {}; jawab = { 200 to isiPapan(12, 5) }; tunggu { diminta.any { it.first == "board" } }; aturan.potret("beranda-akun-kecil", alat, 900) { com.pixelmatrix.game.layar.LayarBeranda {} } }
+    @Test @Config(qualifiers = HP_KECIL) fun berandaBerakun() { jawab = server; daftar(); jawab = { 200 to isiPapan(12, 5) }; akun.papan(Mode.KLASIK, false, 0) {}; akun.papan(Mode.KILAT, false, 0) {}; tunggu { akun.peringkatDi(Mode.KLASIK) == 5 && akun.peringkatDi(Mode.KILAT) == 5 }; aturan.potret("beranda-akun-kecil", alat, 900) { com.pixelmatrix.game.layar.LayarBeranda {} } }
 
     @Test fun hasilDenganPeringkat() {
         hasilDi(4, "hasil-peringkat")

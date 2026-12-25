@@ -2,6 +2,7 @@ package com.pixelmatrix.game.online
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.pixelmatrix.engine.ChaosModifier
@@ -100,6 +101,9 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     var antreanSejak = 0L
         private set
     private var pencari: Pair<String, String>? = null
+    /** Reaksi terakhir tiap pemain di layar hasil; nomornya naik supaya emoji yang sama pun muncul lagi. */
+    val reaksi = mutableStateMapOf<String, Pair<Int, String>>()
+    private var nomorReaksi = 0
     val avatarPencari: String get() = pencari?.second ?: alat.gudang.setelan.avatar
 
     private var kunciSesi: String? = null
@@ -274,6 +278,8 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     fun lawanBot(nama: String, avatar: String, tingkat: String) =
         buatRoom(nama, avatar, SetelanRoom(2, 1000, 180)) { tambahBot(tingkat) { mulai() } }
 
+    fun kirimReaksi(id: String) = soket.kirim("match:react", buildJsonObject { put("reaction", id) })
+
     fun sentuh(baris: Int, kolom: Int) {
         val m = match ?: return
         if (jam < tahanSampai || m.bekuMs > 0 || m.tereliminasi) return
@@ -393,6 +399,12 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
                 alat.suara.main(Efek.BUKA)
                 alat.getar.rasakan(Getaran.HADIAH)
             }
+            "match:reaction" -> {
+                val r = baca<ReaksiMasuk>(isi)
+                val emoji = REAKSI[r.reaction] ?: return
+                reaksi[r.playerId] = ++nomorReaksi to emoji
+                alat.suara.main(Efek.KETUK, laju = if (r.playerId == saya) 1f else 1.35f)
+            }
             "server:shutdown" -> diperbarui = true
             "error" -> galat = baca<Galat>(isi).code
             "game:countdown" -> hitungMundur(baca<HitungMundur>(isi).seconds)
@@ -467,6 +479,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         daftar = emptyList()
         hasil = null
         hasilRonde = null
+        reaksi.clear()
         tahanSampai = 0.0
         benar = 0; salahnya = 0; emas = 0; nyawa = 0; bomnya = 0; levelAkhir = m.level; detikLalu = 99
         match = KeadaanMatch(

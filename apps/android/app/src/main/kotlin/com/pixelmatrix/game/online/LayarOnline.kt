@@ -7,7 +7,9 @@ import android.os.Looper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -23,12 +25,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -36,6 +40,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -82,6 +87,7 @@ import com.pixelmatrix.game.komponen.JudulBagian
 import com.pixelmatrix.game.komponen.Kartu
 import com.pixelmatrix.game.komponen.Piko
 import com.pixelmatrix.game.komponen.PilihAvatar
+import com.pixelmatrix.game.komponen.Tekan
 import com.pixelmatrix.game.komponen.Teks
 import com.pixelmatrix.game.komponen.Tombol
 import com.pixelmatrix.game.komponen.TombolIkon
@@ -434,6 +440,25 @@ private fun Muncul(tundaMs: Int, diam: Boolean, dari: Float, isi: @Composable ()
     ) { isi() }
 }
 
+/** Reaksi yang meletup dari avatar pengirimnya, lalu pudar. */
+@Composable
+private fun EmojiMelayang(emoji: String) {
+    val diam = LocalAlat.current.kurangiGerak
+    val m = remember { Animatable(0f) }
+    LaunchedEffect(Unit) { m.animateTo(1f, tween(1900, easing = LinearEasing)) }
+    if (m.value >= 1f) return
+    Teks(
+        emoji, badan(38.sp),
+        Modifier.offset((-9).dp, (-12).dp).graphicsLayer {
+            val x = m.value
+            val besar = if (diam) 1f else if (x < 0.12f) x / 0.12f * 1.25f else 1.25f - 0.25f * ((x - 0.12f) / 0.1f).coerceAtMost(1f)
+            scaleX = besar; scaleY = besar
+            alpha = ((1f - x) / 0.3f).coerceIn(0f, 1f)
+            if (!diam) { translationY = -x * 14.dp.toPx(); rotationZ = kotlin.math.sin(x * 22f) * 9f * (1f - x) }
+        },
+    )
+}
+
 /** Nama untuk yang belum mengisi apa pun, supaya "Cari lawan" bisa langsung ditekan. */
 private fun namaAcak(): String = listOf("Jempol", "Kilat", "Pixel", "Gesit", "Lincah", "Komet").random() + kotlin.random.Random.nextInt(10, 100)
 
@@ -766,12 +791,22 @@ private fun KartuHasilMatch(ruang: RuangOnline, h: HasilMatch) {
                 val tinta = if (aku) t.aksenTeks else t.teks
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Teks("${p.rank}", judul(20.sp, FontWeight.Bold), Modifier.width(24.dp), warna = tinta)
-                    Teks(avatar(p.avatar), badan(22.sp))
+                    Box {
+                        Teks(avatar(p.avatar), badan(22.sp))
+                        ruang.reaksi[p.playerId]?.let { (nomor, emoji) -> key(nomor) { Box(Modifier.size(0.dp).wrapContentSize(Alignment.TopStart, unbounded = true)) { EmojiMelayang(emoji) } } }
+                    }
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         Teks(p.nickname, judul(17.sp), warna = tinta, baris = 1)
                         Teks(stringResource(R.string.akurasi_combo, (p.accuracy * 100).roundToInt(), p.bestCombo), badan(13.sp, true), warna = tinta.copy(alpha = 0.8f))
                     }
                     Teks("${p.score}", judul(22.sp, FontWeight.Bold), warna = tinta)
+                }
+            }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            for ((id, emoji) in REAKSI) {
+                Tekan({ ruang.kirimReaksi(id) }, Modifier.weight(1f), t.permukaanTinggi, t.bibir, 15.dp, 4.dp, keterangan = id) {
+                    Teks(emoji, badan(24.sp), Modifier.padding(vertical = 7.dp))
                 }
             }
         }

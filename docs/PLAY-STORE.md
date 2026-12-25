@@ -129,7 +129,7 @@ rilisnya ditolak.
 |---|---|
 | Ads | **Ya** |
 | Advertising ID | **Ya**: Advertising or marketing, Analytics, Fraud prevention |
-| Content rating | Isi ulang: ada pembelian barang digital, tidak ada barang acak. Pemain dipertemukan dengan orang asing, tapi tidak bisa saling berkirim teks, suara, atau gambar |
+| Content rating | Isi ulang: ada pembelian barang digital, tidak ada barang acak. Pemain dipertemukan dengan orang asing, tapi tidak bisa saling berkirim teks, suara, atau gambar; yang ada cuma lima emoji tetap di layar hasil |
 | Data safety → Cara membuat akun | **Nama pengguna dan sandi** |
 | Data safety → URL hapus akun | `https://game-casual-web.vercel.app/id/delete-account` |
 | Data safety → Name, User IDs | Dikumpulkan, opsional: App functionality, Account management |

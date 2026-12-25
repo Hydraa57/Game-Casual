@@ -82,7 +82,7 @@ private val PAPAN = listOf(Mode.KLASIK, Mode.HARIAN, Mode.KILAT, Mode.ONLINE)
 private val MEDALI = listOf(Color(0xFFFFC531), Color(0xFFC9D2E3), Color(0xFFE09A5B))
 
 @Composable
-fun LayarPeringkat(awal: Mode, onKembali: () -> Unit, onAkun: () -> Unit, onMain: (Mode) -> Unit) {
+fun LayarPeringkat(awal: Mode, onKembali: () -> Unit, onAkun: () -> Unit, onMain: (Mode) -> Unit, contoh: IsiPapan? = null) {
     val alat = LocalAlat.current
     val t = LocalTema.current
     val akun = alat.akun
@@ -91,15 +91,15 @@ fun LayarPeringkat(awal: Mode, onKembali: () -> Unit, onAkun: () -> Unit, onMain
     var ulang by remember { mutableIntStateOf(0) }
     var dilaporkan by remember { mutableStateOf<String?>(null) }
     // Dibedakan per papan supaya berpindah tab tidak menampilkan isi papan sebelumnya.
-    var isi by remember(mode, semua, ulang) { mutableStateOf<Balasan<IsiPapan>?>(null) }
+    var isi by remember(mode, semua, ulang) { mutableStateOf<Balasan<IsiPapan>?>(contoh?.let { Balasan.Sukses(it) }) }
 
     // Skor yang baru terkirim dan akun yang baru dibuat mengubah papan ini juga.
     DisposableEffect(mode, semua, ulang, akun.pemain?.id, akun.adaTertunda) {
-        val panggilan = akun.papan(mode, semua, hariIni()) {
+        val panggilan = if (contoh != null) null else akun.papan(mode, semua, hariIni()) {
             isi = it
             if (!semua) akun.peringkatDilihat(mode)
         }
-        onDispose { panggilan.cancel() }
+        onDispose { panggilan?.cancel() }
     }
 
     Box(Modifier.fillMaxSize()) {

@@ -76,6 +76,8 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
     val p = alat.gudang.progres
     val t = LocalTema.current
     val hari = hariIni()
+    // "Rekor 1840" jadi "Rekor 1840 · #5" selama ada di papan peringkat.
+    fun denganPosisi(teks: String, m: Mode) = alat.akun.peringkatDi(m)?.let { "$teks · #$it" } ?: teks
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
     BoxWithConstraints(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.TopCenter) {
         val tinggi = maxHeight
@@ -104,7 +106,7 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
                         Teks(stringResource(R.string.main), judul(33.sp), warna = t.aksenTeks)
                         val rekor = p.rekorUntuk(Mode.KLASIK)
                         Teks(
-                            if (rekor > 0) stringResource(R.string.klasik_rekor, rekor) else stringResource(R.string.klasik_ajakan),
+                            if (rekor > 0 && alat.akun.peringkatDi(Mode.KLASIK) != null) denganPosisi(stringResource(R.string.rekor_angka, rekor), Mode.KLASIK) else if (rekor > 0) stringResource(R.string.klasik_rekor, rekor) else stringResource(R.string.klasik_ajakan),
                             badan(14.sp, true), warna = lerp(t.aksenTeks, t.aksen, 0.15f),
                         )
                     }
@@ -116,13 +118,13 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
                 val skorHarian = p.harian[hari]
                 KartuMode(
                     Ikon.KALENDER, stringResource(R.string.mode_harian),
-                    if (skorHarian != null) stringResource(R.string.harian_skor, skorHarian) else stringResource(R.string.harian_ajakan),
+                    if (skorHarian != null) alat.akun.peringkatDi(Mode.HARIAN)?.let { stringResource(R.string.harian_posisi, it, skorHarian) } ?: stringResource(R.string.harian_skor, skorHarian) else stringResource(R.string.harian_ajakan),
                     Color(0xFFE4476B), Modifier.weight(1f), tanda = skorHarian == null,
                 ) { onBuka(Rute.HARIAN) }
                 val rekorKilat = p.rekorUntuk(Mode.KILAT)
                 KartuMode(
                     Ikon.KILAT, stringResource(R.string.mode_kilat),
-                    if (rekorKilat > 0) stringResource(R.string.rekor_angka, rekorKilat) else stringResource(R.string.kilat_ajakan),
+                    if (rekorKilat > 0) denganPosisi(stringResource(R.string.rekor_angka, rekorKilat), Mode.KILAT) else stringResource(R.string.kilat_ajakan),
                     Color(0xFFE8751A), Modifier.weight(1f),
                 ) { onBuka(Rute.KILAT) }
             }

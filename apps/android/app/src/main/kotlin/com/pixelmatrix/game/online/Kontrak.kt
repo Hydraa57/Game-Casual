@@ -47,6 +47,11 @@ data class KeadaanRoom(
 
 @Serializable data class Masuk(val roomCode: String, val playerId: String, val roomState: KeadaanRoom, val sessionKey: String)
 
+/** Reaksi sesudah match; daftarnya tetap, sama dengan `REACTION_IDS` di server. */
+val REAKSI: Map<String, String> = linkedMapOf("haha" to "😂", "jempol" to "👍", "api" to "🔥", "kaget" to "😱", "nangis" to "😭")
+
+@Serializable data class ReaksiMasuk(val playerId: String, val reaction: String)
+
 /** Keadaan antrean cari lawan. */
 @Serializable data class Antrean(val players: Int = 1, val startsInMs: Long = 0)
 
