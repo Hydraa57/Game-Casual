@@ -100,6 +100,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     var antreanSejak = 0L
         private set
     private var pencari: Pair<String, String>? = null
+    val avatarPencari: String get() = pencari?.second ?: alat.gudang.setelan.avatar
 
     private var kunciSesi: String? = null
     private var jam = 0.0

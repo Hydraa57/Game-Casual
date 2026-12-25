@@ -68,6 +68,13 @@ fun hariIni(): Long {
     return hariDari(k.get(Calendar.YEAR), k.get(Calendar.MONTH) + 1, k.get(Calendar.DAY_OF_MONTH))
 }
 
+/** Kapan hari ke-[hari] berakhir di zona waktu pemain, sebagai waktu Unix (ms). */
+fun akhirHari(hari: Long): Long {
+    val tengahMalam = (hari + 1) * 86_400_000L
+    val zona = java.util.TimeZone.getDefault()
+    return tengahMalam - zona.getOffset(tengahMalam - zona.rawOffset)
+}
+
 /** Tanggal → nomor hari, tanpa java.time yang baru ada di Android 8. */
 fun hariDari(tahun: Int, bulan: Int, tanggal: Int): Long {
     val y = if (bulan <= 2) tahun - 1 else tahun

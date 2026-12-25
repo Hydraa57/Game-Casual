@@ -380,4 +380,13 @@
     <plurals name="menang_angka">
         <item quantity="other">%1$d menang</item>
     </plurals>
+    <string name="posisi_kejar">%1$d poin lagi buat nyalip %2$s</string>
+    <string name="papan_ulang">Mulai dari nol lagi dalam %1$s</string>
+    <string name="sisa_hari">%1$d hari %2$d jam</string>
+    <string name="sisa_jam">%1$d jam %2$d menit</string>
+    <string name="sisa_menit">%1$d menit</string>
+    <string name="capai_podium">Naik podium</string>
+    <string name="capai_podium_syarat">Masuk 3 besar di papan peringkat yang isinya minimal 5 orang</string>
+    <string name="capai_nomor1">Nomor satu</string>
+    <string name="capai_nomor1_syarat">Jadi nomor 1 di papan peringkat yang isinya minimal 5 orang</string>
 </resources>

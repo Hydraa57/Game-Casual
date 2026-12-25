@@ -136,4 +136,16 @@ class PencatatTest {
         for (n in listOf("Anjing", "b4ngsat", "FuckYou", "asu")) assertTrue(n, NamaKasar.mengandung(n))
         for (n in listOf("Bimo", "Budi 12", "Kasur", "Asus", "Sinta", "Dimas")) assertFalse(n, NamaKasar.mengandung(n))
     }
+
+    @Test fun `peringkat di papan sepi tidak dihitung, yang ramai membuka pencapaian sekali saja`() {
+        val (sepi, kosong) = Pencatat.catatPeringkat(Progres(), 1, 4)
+        assertEquals(0, sepi.peringkatTerbaik)
+        assertEquals(0, kosong.size)
+        val (naik, capai) = Pencatat.catatPeringkat(sepi, 3, 5)
+        assertEquals(listOf("podium"), capai.map { it.id })
+        assertEquals(0, Pencatat.catatPeringkat(naik, 4, 9).second.size)
+        val (juara, lagi) = Pencatat.catatPeringkat(naik, 1, 9)
+        assertEquals(listOf("nomor1"), lagi.map { it.id })
+        assertEquals(1, juara.peringkatTerbaik)
+    }
 }

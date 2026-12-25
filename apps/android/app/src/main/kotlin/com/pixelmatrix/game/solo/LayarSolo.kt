@@ -1,5 +1,9 @@
 package com.pixelmatrix.game.solo
 
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.ColumnScope
 import android.view.WindowManager
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
@@ -121,7 +125,7 @@ fun LayarSolo(mode: Mode, onKeluar: () -> Unit, sesiAwal: SesiSolo? = null, onPe
         Arena(sesi)
         Lapisan(sesi.fase == Fase.JEDA) { KartuJeda(sesi) }
         Lapisan(sesi.fase == Fase.PENJELASAN) { sesi.penjelasan?.let { KartuPenjelasan(it, sesi::tutupPenjelasan) } }
-        Lapisan(sesi.fase == Fase.HASIL, bawah = { SlotIklan() }) { sesi.hasil?.let { KartuHasil(it, sesi, onKeluar, onPeringkat) } }
+        Lapisan(sesi.fase == Fase.HASIL, bawah = { SlotIklan() }, kakiTetap = true) { sesi.hasil?.let { KartuHasil(it, sesi, onKeluar, onPeringkat) } }
     }
 }
 
@@ -173,8 +177,12 @@ fun LayarTetapNyala(ya: Boolean) {
     }
 }
 
+/**
+ * Kartu di atas permainan. [kakiTetap]: isinya mengatur gulirannya sendiri lewat
+ * [KartuBerkaki], supaya tombolnya selalu terlihat sepanjang apa pun isinya.
+ */
 @Composable
-fun Lapisan(tampil: Boolean, bawah: @Composable () -> Unit = {}, isi: @Composable () -> Unit) {
+fun Lapisan(tampil: Boolean, bawah: @Composable () -> Unit = {}, kakiTetap: Boolean = false, isi: @Composable () -> Unit) {
     AnimatedVisibility(tampil, enter = fadeIn(tween(160)), exit = fadeOut(tween(110))) {
         Column(
             Modifier
@@ -188,7 +196,7 @@ fun Lapisan(tampil: Boolean, bawah: @Composable () -> Unit = {}, isi: @Composabl
                 Box(
                     Modifier
                         .animateEnterExit(enter = scaleIn(tween(200), 0.9f))
-                        .verticalScroll(rememberScrollState())
+                        .then(if (kakiTetap) Modifier else Modifier.verticalScroll(rememberScrollState()))
                         .widthIn(max = 440.dp)
                         .fillMaxWidth()
                         .padding(horizontal = 18.dp, vertical = 14.dp),
@@ -196,6 +204,32 @@ fun Lapisan(tampil: Boolean, bawah: @Composable () -> Unit = {}, isi: @Composabl
             }
             bawah()
         }
+    }
+}
+
+/** Kartu yang isinya bisa digulir sementara tombol di [kaki]-nya diam di tempat. */
+@Composable
+fun KartuBerkaki(kaki: @Composable ColumnScope.() -> Unit, isi: @Composable ColumnScope.() -> Unit) {
+    val t = LocalTema.current
+    val gulir = rememberScrollState()
+    Kartu(Modifier.fillMaxWidth(), PaddingValues(horizontal = 20.dp)) {
+        Column(
+            Modifier
+                .weight(1f, fill = false)
+                // Tepi bawahnya memudar selama masih ada isi di baliknya.
+                .drawWithContent {
+                    drawContent()
+                    val h = 30.dp.toPx()
+                    if (gulir.canScrollForward) drawRect(Brush.verticalGradient(listOf(t.permukaan.copy(alpha = 0f), t.permukaan), size.height - h, size.height), Offset(0f, size.height - h), Size(size.width, h))
+                }
+                .verticalScroll(gulir)
+                .fillMaxWidth()
+                .padding(top = 20.dp, bottom = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            content = isi,
+        )
+        Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp), content = kaki)
     }
 }
 

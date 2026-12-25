@@ -8,6 +8,8 @@ import android.provider.Settings
 import androidx.compose.runtime.staticCompositionLocalOf
 import com.pixelmatrix.game.akun.Akun
 import com.pixelmatrix.game.data.Gudang
+import com.pixelmatrix.game.data.Pencapaian
+import com.pixelmatrix.game.data.Pencatat
 import com.pixelmatrix.game.gambar.Kulit
 import com.pixelmatrix.game.iklan.Iklan
 import com.pixelmatrix.game.suara.Getar
@@ -29,6 +31,11 @@ class Alat(private val context: Context, akunTiruan: Akun? = null) {
     init {
         terapkanSetelan()
         // Yang baru dibeli langsung dipakai, tidak perlu dicari lagi di Koleksi.
+        akun.onPeringkat = { peringkat, peserta ->
+            var capai = emptyList<Pencapaian>()
+            gudang.ubah { p -> Pencatat.catatPeringkat(p, peringkat, peserta).also { capai = it.second }.first }
+            capai
+        }
         toko.onTerbeli = { p -> Kulit.milik(p)?.let { k -> gudang.ubahSetelan { it.copy(kulit = k) } } }
     }
 

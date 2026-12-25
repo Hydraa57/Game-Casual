@@ -36,7 +36,7 @@ class Misi(
         )
         private val SULIT = listOf(
             Misi("combo25", R.string.misi_combo, 25, 110, true, Ikon.API) { it.combo },
-            Misi("rapi", R.string.misi_rapi, 40, 110, true, Ikon.CENTANG) { if (solo(it) && it.salah == 0 && it.bom == 0) it.benar else 0 },
+            Misi("rapi", R.string.misi_rapi, 40, 110, true, Ikon.BINTANG) { if (solo(it) && it.salah == 0 && it.bom == 0) it.benar else 0 },
             Misi("level9", R.string.misi_level, 9, 110, true, Ikon.GRAFIK) { if (it.mode == Mode.KLASIK) it.level else 0 },
             Misi("klasik2500", R.string.misi_klasik, 2500, 110, true, Ikon.PIALA) { if (it.mode == Mode.KLASIK) it.skor else 0 },
         )
@@ -78,6 +78,8 @@ class Pencapaian(
             Pencapaian("rentetan7", R.string.capai_rentetan, R.string.capai_rentetan_syarat, 7, Ikon.KALENDER) { it.rentetanTerbaik },
             Pencapaian("duel10", R.string.capai_duel, R.string.capai_duel_syarat, 10, Ikon.DUA_ORANG) { it.statistik.duel },
             Pencapaian("online5", R.string.capai_online, R.string.capai_online_syarat, 5, Ikon.GLOBE) { it.statistik.menangOnline },
+            Pencapaian("podium", R.string.capai_podium, R.string.capai_podium_syarat, 1, Ikon.PIALA) { if (it.peringkatTerbaik in 1..3) 1 else 0 },
+            Pencapaian("nomor1", R.string.capai_nomor1, R.string.capai_nomor1_syarat, 1, Ikon.PIALA) { if (it.peringkatTerbaik == 1) 1 else 0 },
         )
     }
 }

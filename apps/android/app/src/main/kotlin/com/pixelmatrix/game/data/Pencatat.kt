@@ -114,6 +114,17 @@ object Pencatat {
         )
     }
 
+    /** Papan yang isinya kurang dari ini tidak membuktikan apa pun. */
+    const val PAPAN_RAMAI = 5
+
+    /** Peringkat baru dari papan online. Mengembalikan pencapaian yang baru terbuka. */
+    fun catatPeringkat(awal: Progres, peringkat: Int, peserta: Int): Pair<Progres, List<Pencapaian>> {
+        if (peserta < PAPAN_RAMAI || (awal.peringkatTerbaik in 1..peringkat)) return awal to emptyList()
+        val baru = awal.copy(peringkatTerbaik = peringkat)
+        val capai = Pencapaian.SEMUA.filter { it.id !in awal.pencapaian && it.nilai(baru) >= it.target }
+        return baru.copy(pencapaian = awal.pencapaian + capai.map { it.id }) to capai
+    }
+
     /** Rentetan yang masih hidup hari ini; 0 kalau kemarin terlewat. */
     fun rentetanHidup(p: Progres, hariIni: Long): Int = if (hariIni - p.hariTerakhir <= 1) p.rentetan else 0
 

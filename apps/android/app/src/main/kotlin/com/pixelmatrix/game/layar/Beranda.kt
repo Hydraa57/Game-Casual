@@ -48,6 +48,7 @@ import com.pixelmatrix.game.komponen.TombolIkon
 import com.pixelmatrix.game.tema.LocalTema
 import com.pixelmatrix.game.tema.badan
 import com.pixelmatrix.game.tema.judul
+import com.pixelmatrix.game.tema.peringatan
 
 fun namaMode(m: Mode): Int = when (m) {
     Mode.KLASIK -> R.string.mode_klasik
@@ -135,7 +136,9 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MenuKecil(Ikon.SASARAN, stringResource(R.string.misi), "$selesai/3", Modifier.weight(1f)) { onBuka(Rute.MISI) }
                 MenuKecil(Ikon.PALET, stringResource(R.string.koleksi), null, Modifier.weight(1f)) { onBuka(Rute.KOLEKSI) }
-                MenuKecil(Ikon.PIALA, stringResource(R.string.peringkat), null, Modifier.weight(1f)) { onBuka(Rute.PERINGKAT) }
+                // Disalip selagi pergi: angkanya memerah sampai papannya dibuka.
+                val posisi = alat.akun.peringkatTerbaik()?.second
+                MenuKecil(Ikon.PIALA, stringResource(R.string.peringkat), posisi?.let { "#${it.peringkat}" }, Modifier.weight(1f), if (posisi?.turun == true) t.peringatan else t.teksRedup) { onBuka(Rute.PERINGKAT) }
                 MenuKecil(Ikon.GERIGI, stringResource(R.string.pengaturan), null, Modifier.weight(1f)) { onBuka(Rute.PENGATURAN) }
             }
         }
@@ -184,13 +187,13 @@ private fun KartuMode(ikon: PolaPixel, nama: String, ket: String, warna: Color, 
 }
 
 @Composable
-private fun MenuKecil(ikon: PolaPixel, nama: String, hitungan: String?, modifier: Modifier, onKetuk: () -> Unit) {
+private fun MenuKecil(ikon: PolaPixel, nama: String, hitungan: String?, modifier: Modifier, warna: Color = LocalTema.current.teksRedup, onKetuk: () -> Unit) {
     val t = LocalTema.current
     Tekan(onKetuk, modifier, t.permukaan, t.bibir, 18.dp, 5.dp) {
         Column(Modifier.fillMaxWidth().padding(PaddingValues(vertical = 10.dp, horizontal = 4.dp)), horizontalAlignment = Alignment.CenterHorizontally) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 IkonPixel(ikon, t.teks, 22.dp)
-                if (hitungan != null) Teks(hitungan, judul(14.sp), warna = t.teksRedup)
+                if (hitungan != null) Teks(hitungan, judul(14.sp), warna = warna, baris = 1)
             }
             Teks(nama, badan(12.sp, true), Modifier.padding(top = 5.dp), rata = TextAlign.Center, baris = 1)
         }

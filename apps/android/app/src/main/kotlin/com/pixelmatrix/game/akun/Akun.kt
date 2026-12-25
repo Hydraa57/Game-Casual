@@ -6,7 +6,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.pixelmatrix.game.data.Mode
+import com.pixelmatrix.game.data.Pencapaian
 import com.pixelmatrix.game.data.Rekaman
+import com.pixelmatrix.game.data.akhirHari
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.Executor
@@ -46,8 +48,16 @@ data class IsiPapan(val rows: List<BarisPapan> = emptyList(), val me: PosisiPapa
 /** Ronde yang belum sampai ke server. */
 @Serializable data class Kiriman(val rekaman: Rekaman, val skor: Int)
 
+/** Posisi terakhir yang diketahui di satu papan, berlaku sampai papannya mulai dari nol lagi. */
+@Serializable data class PosisiPeringkat(val peringkat: Int, val sampai: Long, val turun: Boolean = false)
+
 @Serializable
-private data class Simpanan(val kunci: String = "", val pemain: PemainAkun? = null, val antre: List<Kiriman> = emptyList())
+private data class Simpanan(
+    val kunci: String = "",
+    val pemain: PemainAkun? = null,
+    val antre: List<Kiriman> = emptyList(),
+    val peringkat: Map<Mode, PosisiPeringkat> = emptyMap(),
+)
 
 /** Nasib ronde terakhir di papan peringkat, untuk layar hasil. */
 sealed interface Posisi {
@@ -56,8 +66,11 @@ sealed interface Posisi {
     data object Menghitung : Posisi
     /** Tidak ada internet. Dikirim sendiri nanti. */
     data object Nanti : Posisi
-    data class Dapat(val peringkat: Int, val terbaik: Int) : Posisi
+    data class Dapat(val peringkat: Int, val terbaik: Int, val kejar: Kejar? = null, val pencapaian: List<Pencapaian> = emptyList()) : Posisi
 }
+
+/** Orang tepat di atas, dan berapa poin lagi untuk menyalipnya. */
+data class Kejar(val nama: String, val kurang: Int)
 
 sealed interface Balasan<out T> {
     data class Sukses<T>(val isi: T) : Balasan<T>
@@ -90,10 +103,17 @@ class Akun(
     val kunci: String? get() = simpanan.kunci.ifEmpty { null }
     val adaTertunda: Boolean get() = simpanan.antre.isNotEmpty()
 
+    /** Papan tempat posisinya paling tinggi sekarang, untuk dipajang di beranda. */
+    fun peringkatTerbaik(kini: Long = System.currentTimeMillis()): Pair<Mode, PosisiPeringkat>? =
+        simpanan.peringkat.entries.filter { it.value.sampai > kini }.minByOrNull { it.value.peringkat }?.toPair()
+
     var posisi by mutableStateOf<Posisi?>(null)
         private set
     private var mengirim = false
     private var rondeTerakhir: Rekaman? = null
+    /** Dikabari tiap kali peringkat sendiri diketahui: peringkat, jumlah peserta, pencapaian yang terbuka karenanya. */
+    var onPeringkat: (Int, Int) -> List<Pencapaian> = { _, _ -> emptyList() }
+    private var disegarkan = 0L
 
     // -------------------------------------------------------------- simpanan
 
@@ -225,15 +245,47 @@ class Akun(
     fun papan(mode: Mode, sepanjangMasa: Boolean, hari: Long, balas: (Balasan<IsiPapan>) -> Unit): Call {
         val tanya = "board?mode=${mode.name.lowercase()}" + if (mode == Mode.HARIAN) "&day=$hari" else if (sepanjangMasa) "&period=all" else ""
         return minta("GET", tanya) { b ->
-            balas(if (b is Balasan.Sukses) Balasan.Sukses(json.decodeFromJsonElement<IsiPapan>(b.isi)) else b as Balasan.Gagal)
+            when (b) {
+                is Balasan.Gagal -> balas(b)
+                is Balasan.Sukses -> {
+                    val asli = json.decodeFromJsonElement<IsiPapan>(b.isi)
+                    // Papan harian berganti tengah malam menurut jam pemain, dan itu hanya diketahui di sini.
+                    val isi = if (mode == Mode.HARIAN) asli.copy(endsAt = akhirHari(hari)) else asli
+                    if (!sepanjangMasa) ingatPosisi(mode, isi)
+                    balas(Balasan.Sukses(isi))
+                }
+            }
         }
     }
 
+    private fun ingatPosisi(mode: Mode, isi: IsiPapan) {
+        if (kunci == null) return
+        val sampai = isi.endsAt ?: return
+        val saya = isi.me
+        if (saya == null) { simpan(simpanan.copy(peringkat = simpanan.peringkat - mode)); return }
+        val lama = simpanan.peringkat[mode]?.takeIf { it.sampai == sampai }
+        val turun = lama != null && (saya.rank > lama.peringkat || (lama.turun && saya.rank == lama.peringkat))
+        simpan(simpanan.copy(peringkat = simpanan.peringkat + (mode to PosisiPeringkat(saya.rank, sampai, turun))))
+    }
+
+    /** Pemain sudah melihat papannya, jadi kabar "disalip" tidak perlu ditunjukkan lagi. */
+    fun peringkatDilihat(mode: Mode) {
+        val p = simpanan.peringkat[mode]?.takeIf { it.turun } ?: return
+        simpan(simpanan.copy(peringkat = simpanan.peringkat + (mode to p.copy(turun = false))))
+    }
+
+    /** Cek apakah ada yang menyalip selagi aplikasinya ditutup. Paling sering sepuluh menit sekali. */
+    fun segarkanPeringkat(hari: Long, kini: Long = System.currentTimeMillis()) {
+        if (kunci == null || kini - disegarkan < SEGARKAN_MS) return
+        disegarkan = kini
+        for ((mode, p) in simpanan.peringkat) if (p.sampai > kini) papan(mode, false, hari) { }
+    }
+
     /** Ronde solo selesai. Yang disimpan per papan hanya yang terbaik. */
-    fun catatRonde(r: Rekaman, skor: Int) {
+    fun catatRonde(r: Rekaman?, skor: Int) {
         rondeTerakhir = r
         posisi = null
-        if (skor <= 0) return
+        if (r == null || skor <= 0) return
         val baru = Kiriman(r, skor)
         val sejenis = simpanan.antre.filter { samaPapan(it.rekaman, r) }
         if (sejenis.none { it.skor > skor }) {
@@ -267,7 +319,10 @@ class Akun(
                 b is Balasan.Sukses -> {
                     simpan(simpanan.copy(antre = simpanan.antre - k))
                     val saya: JsonElement? = b.isi["me"]
-                    if (terakhir) posisi = saya?.takeIf { it !is JsonNull }?.let { json.decodeFromJsonElement<PosisiPapan>(it) }?.let { Posisi.Dapat(it.rank, it.score) }
+                    if (terakhir) {
+                        posisi = saya?.takeIf { it !is JsonNull }?.let { json.decodeFromJsonElement<PosisiPapan>(it) }?.let { Posisi.Dapat(it.rank, it.score) }
+                        cariYangDikejar(r)
+                    }
                     kirimTertunda()
                 }
                 b is Balasan.Gagal && b.kode in COBA_LAGI -> if (posisi == Posisi.Menghitung) posisi = Posisi.Nanti
@@ -281,7 +336,20 @@ class Akun(
         }
     }
 
+    /** Peringkat saja kurang berarti; yang bikin orang main lagi adalah tahu siapa yang harus disalip. */
+    private fun cariYangDikejar(r: Rekaman) {
+        papan(r.mode, false, r.hari) { b ->
+            val isi = (b as? Balasan.Sukses)?.isi ?: return@papan
+            val saya = isi.me ?: return@papan
+            val capai = onPeringkat(saya.rank, isi.total)
+            if (posisi !is Posisi.Dapat || rondeTerakhir !== r) return@papan
+            val atas = isi.rows.find { it.rank == saya.rank - 1 }
+            posisi = Posisi.Dapat(saya.rank, saya.score, atas?.let { Kejar(it.name, it.score - saya.score + 1) }, capai)
+        }
+    }
+
     private companion object {
+        const val SEGARKAN_MS = 600_000L
         val JSON = "application/json".toMediaType()
         const val ANTRE_MAKS = 6
         val COBA_LAGI = setOf(OFFLINE, "tooMany", "signedOut")

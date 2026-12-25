@@ -17,6 +17,7 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.pixelmatrix.game.data.hariIni
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
@@ -71,6 +72,7 @@ class MainActivity : ComponentActivity() {
         alat.toko.segarkan()
         // Skor yang tercetak saat tidak ada internet menyusul di sini.
         alat.akun.kirimTertunda()
+        alat.akun.segarkanPeringkat(hariIni())
         // Pemain baru menyelesaikan latihannya dulu, baru ditanya soal iklan.
         if (alat.gudang.progres.sudahCaraMain) alat.iklan.siapkan(this)
     }

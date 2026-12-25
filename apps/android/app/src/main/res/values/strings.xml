@@ -384,4 +384,13 @@
         <item quantity="one">%1$d win</item>
         <item quantity="other">%1$d wins</item>
     </plurals>
+    <string name="posisi_kejar">%1$d more points to pass %2$s</string>
+    <string name="papan_ulang">Starts over in %1$s</string>
+    <string name="sisa_hari">%1$dd %2$dh</string>
+    <string name="sisa_jam">%1$dh %2$dm</string>
+    <string name="sisa_menit">%1$dm</string>
+    <string name="capai_podium">On the podium</string>
+    <string name="capai_podium_syarat">Reach the top 3 of a leaderboard with 5 or more players</string>
+    <string name="capai_nomor1">Number one</string>
+    <string name="capai_nomor1_syarat">Take first place on a leaderboard with 5 or more players</string>
 </resources>

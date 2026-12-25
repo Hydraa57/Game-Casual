@@ -228,11 +228,21 @@
   },
   "leaderboard": {
     "title": "Leaderboard",
-    "subtitle": "Highest solo records. Only players with an account are listed.",
+    "subtitle": "The race for number one in the Android app. Scores are recomputed on the server, so cheats do not get in.",
     "back": "Back",
     "loading": "Loading…",
-    "error": "Could not load the leaderboard.",
-    "empty": "Nobody has scored yet. Be the first!"
+    "error": "Could not load the leaderboard. Try again in a moment.",
+    "empty": "Nobody here yet. Number one is up for grabs!",
+    "boards": {
+      "klasik": "Classic",
+      "harian": "Daily",
+      "kilat": "Blitz",
+      "online": "Online"
+    },
+    "thisWeek": "This week",
+    "allTime": "All time",
+    "dailyNote": "Today, everyone plays the same board.",
+    "wins": "{count, plural, one {# win} other {# wins}}"
   },
   "profile": {
     "title": "Profile",

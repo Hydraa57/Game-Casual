@@ -204,6 +204,41 @@ class AkunTest {
         assertTrue(terkirim[1].contains("\"kilat\""))
     }
 
+    @Test fun `setelah ronde terkirim, pemain tahu siapa yang harus disalip`() {
+        jawab = { if (it == "board") 200 to isiPapan(12, 4) else server(it) }
+        daftar()
+        akun.catatRonde(rekaman(), 300)
+        tunggu { (akun.posisi as? Posisi.Dapat)?.kejar != null }
+        val p = akun.posisi as Posisi.Dapat
+        assertEquals("SiKilat", p.kejar!!.nama)
+        assertEquals(311, p.kejar!!.kurang)
+        assertEquals(4, alat.gudang.progres.peringkatTerbaik)
+        assertEquals(4, akun.peringkatTerbaik()!!.second.peringkat)
+    }
+
+    @Test fun `disalip selagi aplikasinya ditutup, sampai papannya dilihat`() {
+        val sampai = System.currentTimeMillis() + 90_000_000
+        var saya = 3
+        jawab = { if (it == "board") 200 to isiPapan(12, saya, sampai = sampai) else server(it) }
+        daftar()
+        akun.catatRonde(rekaman(), 300)
+        tunggu { akun.peringkatTerbaik() != null }
+        assertEquals(false, akun.peringkatTerbaik()!!.second.turun)
+        saya = 6
+        akun.segarkanPeringkat(20_000)
+        tunggu { akun.peringkatTerbaik()!!.second.peringkat == 6 }
+        assertTrue(akun.peringkatTerbaik()!!.second.turun)
+        // Dicek lagi tanpa perubahan: kabarnya belum dibaca, jadi tetap ada.
+        akun.segarkanPeringkat(20_000, System.currentTimeMillis() + 700_000)
+        val n = diminta.size
+        tunggu { diminta.size > n || diminta.count { it.first == "board" } >= 3 }
+        repeat(20) { tugas.poll(10, TimeUnit.MILLISECONDS)?.run() }
+        assertTrue(akun.peringkatTerbaik()!!.second.turun)
+        akun.peringkatDilihat(Mode.KLASIK)
+        assertEquals(false, akun.peringkatTerbaik()!!.second.turun)
+        assertNull("papan minggu lalu tidak dipajang lagi", akun.peringkatTerbaik(sampai + 1))
+    }
+
     @Test fun `ronde yang ditolak dibuang, bukan dikirim terus`() {
         jawab = server
         daftar()
@@ -278,7 +313,7 @@ class AkunTest {
 
     // ------------------------------------------------------------ tampilan
 
-    private fun isiPapan(jumlah: Int, saya: Int, online: Boolean = false): String {
+    private fun isiPapan(jumlah: Int, saya: Int, online: Boolean = false, sampai: Long = System.currentTimeMillis() + 190_000_000): String {
         val nama = listOf("Naya", "raka_12", "SiKilat", "Dimas", "putri_a", "JempolSakti", "Wahyu", "zaki99", "Laras", "Bagas_K", "mimi", "Fajar")
         val hewan = listOf("cat", "dragon", "bee", "lion", "unicorn", "octopus", "robot", "shark", "panda", "dog", "frog", "owl")
         val baris = (1..jumlah).joinToString(",") { i ->
@@ -286,7 +321,7 @@ class AkunTest {
             """{"rank":$i,"name":"${if (aku) "Bimo" else nama[i - 1]}","avatar":"${if (aku) "fox" else hewan[i - 1]}","score":${if (online) 14 - i else 5200 - i * 310},"you":$aku}"""
         }
         val me = if (saya > 0) """{"rank":$saya,"score":${if (saya > jumlah) 840 else 5200 - saya * 310}}""" else "null"
-        return """{"ok":true,"mode":"klasik","period":"x","endsAt":0,"total":60,"rows":[$baris],"me":$me}"""
+        return """{"ok":true,"mode":"klasik","period":"x","endsAt":$sampai,"total":60,"rows":[$baris],"me":$me}"""
     }
 
     private fun potretPapan(nama: String, mode: Mode, isi: Pair<Int, String>) {
@@ -300,12 +335,13 @@ class AkunTest {
         aturan.mainClock.advanceTimeBy(200)
         tunggu { diminta.any { it.first == "board" } }
         repeat(30) { tugas.poll(10, TimeUnit.MILLISECONDS)?.run() }
-        aturan.mainClock.advanceTimeBy(400)
+        aturan.mainClock.advanceTimeBy(2500)
         aturan.potretSaja(nama)
     }
 
     @Test fun papanPenuh() { jawab = server; daftar(); potretPapan("papan-penuh", Mode.KLASIK, 200 to isiPapan(12, 4)) }
     @Test @Config(qualifiers = HP_KECIL) fun papanJauh() { jawab = server; daftar(); potretPapan("papan-jauh-kecil", Mode.KILAT, 200 to isiPapan(12, 57)) }
+    @Test fun papanKrem() { jawab = server; daftar(); alat.gudang.ubahSetelan { it.copy(tema = com.pixelmatrix.game.tema.Tema.KREM) }; potretPapan("papan-krem", Mode.KLASIK, 200 to isiPapan(12, 1)) }
     @Test fun papanTamu() = potretPapan("papan-tamu", Mode.ONLINE, 200 to isiPapan(3, 0, true))
     @Test fun papanKosong() = potretPapan("papan-kosong", Mode.HARIAN, 200 to isiPapan(0, 0))
     @Test fun papanOffline() = potretPapan("papan-offline", Mode.KLASIK, 503 to "")
@@ -314,16 +350,24 @@ class AkunTest {
     @Test @Config(qualifiers = HP_KECIL) fun akunBaruKecil() = aturan.potret("akun-baru-kecil", alat, 900) { LayarAkun({}) }
     @Test fun akunProfil() { jawab = server; daftar(); aturan.potret("akun-profil", alat, 900) { LayarAkun({}) } }
 
-    @Test @Config(qualifiers = HP_KECIL) fun berandaBerakun() { jawab = server; daftar(); aturan.potret("beranda-akun-kecil", alat, 900) { com.pixelmatrix.game.layar.LayarBeranda {} } }
+    @Test @Config(qualifiers = HP_KECIL) fun berandaBerakun() { jawab = server; daftar(); akun.papan(Mode.KLASIK, false, 0) {}; jawab = { 200 to isiPapan(12, 5) }; tunggu { diminta.any { it.first == "board" } }; aturan.potret("beranda-akun-kecil", alat, 900) { com.pixelmatrix.game.layar.LayarBeranda {} } }
 
     @Test fun hasilDenganPeringkat() {
-        jawab = server
+        hasilDi(4, "hasil-peringkat")
+    }
+
+    @Test @Config(qualifiers = HP_KECIL) fun hasilDiHpKecil() = hasilDi(4, "hasil-kecil")
+    @Test fun hasilNaikPodium() = hasilDi(2, "hasil-podium")
+
+    private fun hasilDi(peringkat: Int, nama: String) {
+        jawab = { if (it == "board") 200 to isiPapan(12, peringkat) else server(it) }
         daftar()
+        alat.gudang.ubah { it.copy(peringkatTerbaik = 0) }
         val s = SesiSolo(Mode.KILAT, alat, seedTetap = 5)
         s.mainkan(90f) { it.fase == Fase.HASIL }
         assertNotNull(s.hasil)
-        tunggu { akun.posisi is Posisi.Dapat }
-        aturan.potret("hasil-peringkat", alat, 2500, true) { LayarSolo(Mode.KILAT, {}, s) }
+        tunggu { (akun.posisi as? Posisi.Dapat)?.kejar != null }
+        aturan.potret(nama, alat, 2500, true) { LayarSolo(Mode.KILAT, {}, s) }
     }
 
     @Test fun hasilTanpaAkun() {

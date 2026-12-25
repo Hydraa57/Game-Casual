@@ -421,8 +421,14 @@ class SesiSolo(
             hari = hari,
         )
         val (baru, h) = Pencatat.catat(dasar, ronde)
-        rekaman?.let { alat.akun.catatRonde(it, s.score) }
-        alat.gudang.ubah { baru.copy(setelan = it.setelan, tutorialDilihat = it.tutorialDilihat, sudahCaraMain = it.sudahCaraMain) }
+        // Peringkat dan pencapaiannya datang belakangan dari server, jadi tidak ikut diulang dari dasar.
+        alat.gudang.ubah {
+            baru.copy(
+                setelan = it.setelan, tutorialDilihat = it.tutorialDilihat, sudahCaraMain = it.sudahCaraMain,
+                peringkatTerbaik = it.peringkatTerbaik, pencapaian = baru.pencapaian + it.pencapaian,
+            )
+        }
+        alat.akun.catatRonde(rekaman, s.score)
         hasil = h
     }
 

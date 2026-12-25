@@ -227,12 +227,22 @@
     "or": "atau"
   },
   "leaderboard": {
-    "title": "Papan Skor",
-    "subtitle": "Rekor solo tertinggi. Cuma pemain dengan akun yang masuk daftar.",
+    "title": "Papan Peringkat",
+    "subtitle": "Rebutan nomor 1 di aplikasi Android. Skornya dihitung ulang di server, jadi yang curang tidak masuk.",
     "back": "Kembali",
     "loading": "Memuat…",
-    "error": "Gagal memuat papan skor.",
-    "empty": "Belum ada yang mencetak skor. Jadilah yang pertama!"
+    "error": "Gagal memuat papan peringkat. Coba lagi sebentar lagi.",
+    "empty": "Belum ada yang masuk. Nomor 1-nya masih kosong!",
+    "boards": {
+      "klasik": "Klasik",
+      "harian": "Harian",
+      "kilat": "Kilat",
+      "online": "Online"
+    },
+    "thisWeek": "Minggu ini",
+    "allTime": "Sepanjang masa",
+    "dailyNote": "Hari ini semua orang main papan yang sama.",
+    "wins": "{count} menang"
   },
   "profile": {
     "title": "Profil",

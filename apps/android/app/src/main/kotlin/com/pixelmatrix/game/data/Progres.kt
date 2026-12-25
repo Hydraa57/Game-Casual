@@ -7,7 +7,7 @@ import kotlinx.serialization.Serializable
 /** Mode yang skornya dicatat. Namanya ikut tersimpan di HP: jangan diganti. */
 enum class Mode { KLASIK, HARIAN, KILAT, DUEL, ONLINE }
 
-/** Seluruh yang disimpan di HP. Tidak pernah dikirim ke mana pun. */
+/** Kemajuan pemain. Hanya ada di HP; yang dikirim untuk papan peringkat cuma [Rekaman] rondenya. */
 @Serializable
 data class Progres(
     val versi: Int = 1,
@@ -22,6 +22,8 @@ data class Progres(
     val hariTerakhir: Long = -1,
     val misi: MisiHarian = MisiHarian(),
     val pencapaian: Set<String> = emptySet(),
+    /** Peringkat terbaik yang pernah didapat di papan yang ramai; 0 = belum pernah. */
+    val peringkatTerbaik: Int = 0,
     val tutorialDilihat: Set<String> = emptySet(),
     val sudahCaraMain: Boolean = false,
     val setelan: Setelan = Setelan(),
