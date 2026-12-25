@@ -168,44 +168,48 @@ Aturan konten buatan pengguna, dan tempat jawabannya:
 - Orang asing dari "Cari lawan" tidak bisa saling berkirim teks; servernya yang
   menolak, bukan cuma tombolnya yang tidak ada.
 
-## Iklan (sejak 1.3.0) dan toko (belum)
+## Iklan dan toko (sejak 1.3.0)
 
 `app-ads.txt` ada di https://hfdz.my.id/app-ads.txt (repo `portofolio`, folder
 `public`), karena AdMob mencarinya di situs developer yang tertulis di listing.
 
-Baris iklan berlaku sejak 1.3.0. Pembelian barang digital dan skin spesial baru
-dijawab di pengiriman yang sama dengan versi pertama yang menjualnya.
+Jawaban iklan dikirim bersama AAB 1.3.0. Produk toko, teks listing, dan rating
+soal pembelian menyusul di hari yang sama, 25 Desember 2026.
 
 | Bagian | Jawaban baru |
 |---|---|
 | Ads | **Ya** |
 | Advertising ID | **Ya**: Advertising or marketing, Analytics, Fraud prevention |
-| Content rating | Isi ulang: ada pembelian barang digital, tidak ada barang acak |
+| Content rating | Isi ulang: ada pembelian barang digital. Tidak ada barang acak, tukar-menukar antar pemain, hadiah uang, atau NFT |
 | Data safety → Approximate location | Dikumpulkan dan dibagikan (perkiraan dari alamat IP) |
 | Data safety → App interactions | Dikumpulkan dan dibagikan |
 | Data safety → Crash logs, Diagnostics | Dikumpulkan dan dibagikan |
 | Data safety → Device or other IDs | Dikumpulkan dan dibagikan |
-| Listing | Tambah skin spesial (Donat, Batik, Planet, Sultan) dan kalimat soal iklan |
+| Listing | Kalimat soal banner iklan, skin spesial (Donat, Batik, Planet), dan paket hapus iklan |
 | Privacy policy | Ubah "Kalau nanti ada iklan" menjadi berlaku sekarang |
 
 Empat jenis data itu dikumpulkan pustaka AdMob dengan sendirinya, untuk iklan,
 analitik, dan pencegahan penipuan
 ([daftarnya](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure)).
 
+Hasil kuesioner dengan pembelian: Brasil naik dari semua umur ke 14+. Indonesia
+tetap 13+, negara lain tetap untuk semua umur.
+
 ### Produk sekali beli
 
-Baru bisa dibuat sesudah AAB dengan izin pembayaran diunggah dan profil
-pembayaran akun developer aktif.
+Dibuat dan aktif sejak 25 Desember 2026 di 174 negara, masing-masing dengan satu
+opsi pembelian `beli`. Harga negara lain dihitung Google dari harga rupiahnya.
 
-| ID produk | Nama | Isi |
-|---|---|---|
-| `dukung_developer` | Dukung developer | Hapus iklan + skin Sultan |
-| `skin_donat` | Skin Donat | Skin |
-| `skin_batik` | Skin Batik | Skin |
-| `skin_planet` | Skin Planet | Skin |
+| ID produk | Nama | Harga | Isi |
+|---|---|---|---|
+| `dukung_developer` | Dukung developer | Rp25.000 | Hapus iklan + skin Sultan |
+| `skin_donat` | Skin Donat | Rp10.000 | Skin |
+| `skin_batik` | Skin Batik | Rp10.000 | Skin |
+| `skin_planet` | Skin Planet | Rp10.000 | Skin |
 
-Selama produknya belum ada, tombol toko dan bagian skin spesial disembunyikan;
-begitu ada harganya, keduanya muncul sendiri tanpa pembaruan aplikasi.
+Tombol toko dan bagian skin spesial muncul sendiri begitu Google mengirim
+harganya, tanpa pembaruan aplikasi. Harga bisa diubah kapan saja di Play Console;
+ID produknya tidak.
 
 ### AdMob
 

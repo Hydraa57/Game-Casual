@@ -50,7 +50,7 @@ EASY TO LIVE WITH
 • A setting to reduce motion on screen
 • English and Indonesian
 
-Free, with a small ad banner on the home and results screens, never in the middle of a game. You only need an account to join the leaderboards, and it takes just a name, no email or phone number. Everything is earned by playing, so nobody can pay to win.
+Free, with a small ad banner on the home and results screens, never in the middle of a game. You only need an account to join the leaderboards, and it takes just a name, no email or phone number. Special skins (Donut, Batik, Planet) and a remove-ads pack are there to buy if you like. Skins only change the look, so nobody can pay to win.
 ```
 
 ## What's new (max 500)
