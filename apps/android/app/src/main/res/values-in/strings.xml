@@ -489,7 +489,8 @@
     <string name="foto_lain">Pakai foto lain</string>
     <string name="foto_gagal">Fotonya tidak bisa dibuka. Coba foto lain.</string>
     <string name="kamera_tidak_ada">Tidak ada aplikasi kamera di HP ini. Pilih dari galeri saja.</string>
-    <string name="foto_pas">Geser, cubit, atau putar sampai mata dan mulutnya pas di garis.</string>
+    <string name="foto_pas">Mata dan mulutnya sudah ketemu. Geser atau cubit fotonya kalau mau ganti potongannya.</string>
+    <string name="foto_mencari">Mencari mukanya…</string>
     <string name="foto_pas_manual">Mukanya tidak ketemu otomatis. Geser dan cubit fotonya sampai mata dan mulutnya pas di garis.</string>
     <string name="foto_kotak">Foto dengan garis bantu untuk mata dan mulut</string>
     <string name="foto_potongan">Potongannya</string>

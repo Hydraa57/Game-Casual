@@ -631,20 +631,19 @@ export const EMOTE_RATE_MAX = 4;
 export const EMOTE_RATE_WINDOW_MS = 8000;
 
 /**
- * Muka pixel: 64x64 kotak, 63 warna.
+ * Muka pixel: 96x96 kotak, 255 warna.
  *
- * Tiga byte kepala (versi, suara cowok atau cewek, baris mulut), 63 warna RGB, lalu
- * enam bit per kotak (0 = tembus pandang). Ukurannya selalu persis sama, jadi yang
- * bentuknya lain langsung ditolak. Foto aslinya tidak pernah sampai ke server:
- * yang dikirim HP sudah berupa kotak-kotak.
+ * Tiga byte kepala (versi, suara cowok atau cewek, satu cadangan yang selalu nol),
+ * letak 36 titik muka (x lalu y, satu byte masing-masing) yang dipakai untuk
+ * menggerakkannya, 255 warna RGB, lalu satu byte per kotak (0 = tembus pandang).
+ * Ukurannya selalu persis sama, jadi yang bentuknya lain langsung ditolak. Foto
+ * aslinya tidak pernah sampai ke server: yang dikirim HP sudah berupa kotak-kotak.
  */
-export const FACE_SIZE = 64;
-export const FACE_COLORS = 63;
-export const FACE_VERSION = 1;
-/** Baris mulutnya; jaraknya dari mata beda-beda tiap orang. */
-export const FACE_MOUTH_MIN = 42;
-export const FACE_MOUTH_MAX = 56;
-export const FACE_BYTES = 3 + FACE_COLORS * 3 + (FACE_SIZE * FACE_SIZE * 6) / 8;
+export const FACE_SIZE = 96;
+export const FACE_COLORS = 255;
+export const FACE_POINTS = 36;
+export const FACE_VERSION = 2;
+export const FACE_BYTES = 3 + FACE_POINTS * 2 + FACE_COLORS * 3 + FACE_SIZE * FACE_SIZE;
 /** Panjang muka dalam base64; habis dibagi tiga, jadi tidak pernah ada `=`. */
 export const FACE_LENGTH = (FACE_BYTES / 3) * 4;
 /** Laporan muka disimpan di tabel yang sama dengan laporan pesan, dengan awalan ini. */

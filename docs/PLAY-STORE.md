@@ -248,7 +248,7 @@ jalan di server yang baru, dan tetap memakai lima emoji lamanya.
 | Bagian | Jawaban |
 |---|---|
 | Content rating | Tetap. Kuesioner 25 Desember 2026 sudah menjawab konten dibagikan dengan orang lain, bisa diblokir, bisa dilaporkan, dan hanya untuk teman undangan; muka pixel cuma ada di room yang dimasuki lewat kode |
-| Data safety → Photos and videos → Photos | Dikumpulkan, opsional, App functionality. Yang sampai ke server cuma muka pixel 64×64, bukan fotonya. Tidak ephemeral, karena yang dilaporkan disimpan 90 hari |
+| Data safety → Photos and videos → Photos | Dikumpulkan, opsional, App functionality. Yang sampai ke server cuma muka pixel 96×96, bukan fotonya. Tidak ephemeral, karena yang dilaporkan disimpan 90 hari |
 | Data safety → Dibagikan | Tidak. Terlihat oleh teman seroom karena pemainnya sendiri yang memasangnya |
 | Privacy policy | Bagian Emot Wajah di `/privacy` |
 | Listing | Salin ulang dari `toko/listing-id.md` dan `listing-en.md` |

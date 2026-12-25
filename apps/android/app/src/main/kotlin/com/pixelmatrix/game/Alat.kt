@@ -11,6 +11,7 @@ import com.pixelmatrix.game.data.Gudang
 import com.pixelmatrix.game.data.Pencapaian
 import com.pixelmatrix.game.data.Pencatat
 import com.pixelmatrix.game.emot.GudangEmot
+import com.pixelmatrix.game.emot.PembacaMuka
 import com.pixelmatrix.game.gambar.Kulit
 import com.pixelmatrix.game.iklan.Iklan
 import com.pixelmatrix.game.suara.Getar
@@ -29,6 +30,7 @@ class Alat(private val context: Context, akunTiruan: Akun? = null) {
     val toko: Toko = if (BuildConfig.TOKO_UJI) TokoUji(context) else TokoPlay(context)
     val iklan = Iklan(context, toko)
     val emot = GudangEmot(context, gudang, toko)
+    val pembacaMuka = PembacaMuka(context.assets)
     val akun = akunTiruan ?: Handler(Looper.getMainLooper()).let { h -> Akun(File(context.filesDir, "akun.json"), BuildConfig.AKUN, { h.post(it) }) }
 
     init {

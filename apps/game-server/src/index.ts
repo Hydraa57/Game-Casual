@@ -58,7 +58,7 @@ const io = new Server<ClientToServerEvents, ServerToClientEvents>(httpServer, {
   // sendiri. Dimatikan supaya berkasnya tidak ikut dimuat.
   serveClient: false,
   /**
-   * Pesan terbesar yang sah adalah `room:create` dengan token identitas 2 KB.
+   * Pesan terbesar yang sah adalah `player:face`, 13,4 KB (lihat `FACE_LENGTH`).
    * Bawaan Socket.IO 1 MB, artinya siapa pun bisa memaksa proses ini mengurai
    * JSON satu megabyte berkali-kali per detik, dan satu proses ini melayani
    * semua room.

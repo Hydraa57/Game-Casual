@@ -19,8 +19,10 @@ import com.pixelmatrix.game.data.Progres
 import com.pixelmatrix.game.data.Ronde
 import com.pixelmatrix.game.data.Statistik
 import com.pixelmatrix.game.data.hariIni
+import com.pixelmatrix.game.emot.FotoMuka
 import com.pixelmatrix.game.emot.MukaPixel
-import com.pixelmatrix.game.emot.PengubahMuka
+import com.pixelmatrix.game.emot.PembacaMuka
+import com.pixelmatrix.game.emot.SuaraMuka
 import com.pixelmatrix.game.komponen.LatarMatriks
 import com.pixelmatrix.game.solo.Fase
 import com.pixelmatrix.game.solo.SesiSolo
@@ -34,7 +36,8 @@ fun alatUji(): Alat = (ApplicationProvider.getApplicationContext<Application>() 
 
 /** Potret karangan dari `alat/potret-uji.py`; tidak ada orang aslinya. */
 fun potretUji(nama: String): Bitmap = Alat::class.java.getResourceAsStream("/muka/$nama.jpg").use { BitmapFactory.decodeStream(it) }!!
-fun mukaUji(nama: String): MukaPixel = potretUji(nama).let { b -> PengubahMuka.ubah(IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }, b.width) }
+fun pembacaUji() = PembacaMuka(ApplicationProvider.getApplicationContext<Application>().assets)
+fun mukaUji(nama: String): MukaPixel = potretUji(nama).let { b -> FotoMuka(b, pembacaUji()).run { ubah(letak()!!, SuaraMuka.COWOK, lonjong = false) } }
 
 /** Tangkap satu layar setelah [ms] waktu animasi. */
 fun ComposeContentTestRule.potret(nama: String, alat: Alat, ms: Long = 1500, tenang: Boolean = false, isi: @Composable () -> Unit) {

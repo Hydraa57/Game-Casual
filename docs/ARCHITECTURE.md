@@ -214,8 +214,8 @@ disimpan cuma SHA-256-nya.
   selama match. Server tidak memeriksa kepemilikannya karena emot tidak mengubah
   jalannya match; yang dibatasi cuma seringnya. `match:react` yang lama masih
   dilayani untuk aplikasi 1.4.0 ke bawah.
-- **Emot Wajah** (`player:face`) adalah gambar 64×64 kotak dengan 63 warna, selalu
-  3.264 byte. HP yang mengubah fotonya; server hanya memeriksa bentuknya,
+- **Emot Wajah** (`player:face`) adalah gambar 96×96 kotak dengan 255 warna
+  berikut letak 36 titik mukanya, selalu 10.056 byte. HP yang mengubah fotonya; server hanya memeriksa bentuknya,
   menyimpannya di memori room, dan menolaknya di room `quickMatch`.
 
 ## 6. Deployment & Skalabilitas

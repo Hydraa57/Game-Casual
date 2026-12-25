@@ -493,7 +493,8 @@
     <string name="foto_lain">Use another photo</string>
     <string name="foto_gagal">That photo can\'t be opened. Try another one.</string>
     <string name="kamera_tidak_ada">There is no camera app on this phone. Pick from the gallery instead.</string>
-    <string name="foto_pas">Drag, pinch, or rotate until the eyes and mouth match the lines.</string>
+    <string name="foto_pas">Eyes and mouth found. Drag or pinch the photo if you want a different crop.</string>
+    <string name="foto_mencari">Looking for the face…</string>
     <string name="foto_pas_manual">No face was found automatically. Drag and pinch the photo until the eyes and mouth match the lines.</string>
     <string name="foto_kotak">Photo with guide lines for the eyes and mouth</string>
     <string name="foto_potongan">Cutout</string>

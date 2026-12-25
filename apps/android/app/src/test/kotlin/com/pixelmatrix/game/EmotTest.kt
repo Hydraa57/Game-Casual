@@ -18,6 +18,7 @@ import com.pixelmatrix.game.data.Progres
 import com.pixelmatrix.game.data.Ronde
 import com.pixelmatrix.game.emot.Emot
 import com.pixelmatrix.game.emot.Foto
+import com.pixelmatrix.game.emot.FotoMuka
 import com.pixelmatrix.game.emot.LetakFoto
 import com.pixelmatrix.game.emot.MukaPixel
 import com.pixelmatrix.game.emot.PelukisEmot
@@ -116,28 +117,99 @@ class EmotTest {
         simpan(b, "muka")
     }
 
-    /** Bentuk yang dikirim harus persis yang diterima server: 3264 byte, dan sama sesudah bolak-balik. */
+    /**
+     * Foto sungguhan dari luar repo, untuk menilai kemiripannya dengan mata:
+     * `-Dpm.foto=<map gambar>`. Tiap baris: potongan fotonya, muka pixelnya, lalu
+     * keenam emotnya.
+     */
+    @Test fun lembarFoto() {
+        val map = File(System.getProperty("pm.foto") ?: return)
+        val s = 230
+        val pembaca = pembacaUji()
+        for ((lembar, isi) in map.listFiles { f -> f.extension in setOf("png", "jpg") }!!.sorted().chunked(4).withIndex()) {
+            val b = Bitmap.createBitmap(s * 8, s * isi.size, Bitmap.Config.ARGB_8888)
+            val k = Canvas(b)
+            k.drawColor(0xFF1B1040.toInt())
+            isi.forEachIndexed { i, berkas ->
+                val foto = BitmapFactory.decodeFile(berkas.path)
+                val f = FotoMuka(foto, pembaca)
+                val t0 = System.nanoTime()
+                val letak = f.letak()
+                val t1 = System.nanoTime()
+                val muka = f.ubah(letak ?: LetakFoto.tebakan(foto), SuaraMuka.COWOK, lonjong = false)
+                println("${berkas.name} ketemu=${letak != null} cari ${(t1 - t0) / 1000000} ms, ubah ${(System.nanoTime() - t1) / 1000000} ms")
+                k.save(); k.translate(0f, (i * s).toFloat()); k.clipRect(0, 0, s, s)
+                k.drawBitmap(foto, (letak ?: LetakFoto.tebakan(foto)).matriks(foto, s.toFloat()), Paint(Paint.FILTER_BITMAP_FLAG)); k.restore()
+                k.drawBitmap(muka.gambar, null, Rect(s, i * s, s * 2, (i + 1) * s), Paint().apply { isFilterBitmap = false })
+                Emot.WAJAH.forEachIndexed { j, e -> PelukisEmot.lukis(k, e, muka, 1.1f, (j + 2f) * s, i * s.toFloat(), s.toFloat()) }
+            }
+            simpan(b, "foto-$lembar")
+        }
+    }
+
+    /** Titik mukanya harus sama dengan yang dihitung MediaPipe sendiri untuk potret yang sama. */
+    @Test fun titikMukaCocok() {
+        val b = Bitmap.createScaledBitmap(potretUji("1-pendek"), 384, 384, true)
+        val isi = IntArray(384 * 384).also { b.getPixels(it, 0, 384, 0, 0, 384, 384) }
+        val j = pembacaUji().jala(isi, 384)!!
+        // x dan y dari paket mediapipe 0.10.21, dalam bagian dari sisi gambarnya.
+        for ((n, x, y) in listOf(Triple(33, 0.3210f, 0.5002f), Triple(133, 0.4375f, 0.5105f), Triple(362, 0.5681f, 0.5099f), Triple(263, 0.6860f, 0.4988f), Triple(159, 0.3700f, 0.4741f), Triple(145, 0.3741f, 0.5216f), Triple(13, 0.5046f, 0.7597f), Triple(14, 0.5053f, 0.7710f), Triple(61, 0.4010f, 0.7601f), Triple(291, 0.6104f, 0.7606f), Triple(152, 0.5083f, 0.9354f), Triple(10, 0.5002f, 0.2921f), Triple(234, 0.2097f, 0.5822f), Triple(454, 0.7985f, 0.5807f), Triple(105, 0.3305f, 0.3892f), Triple(334, 0.6747f, 0.3877f))) {
+            assertEquals("x titik $n", x, j.x(n), 0.012f)
+            assertEquals("y titik $n", y, j.y(n), 0.012f)
+        }
+    }
+
+    /** Foto tanpa muka tetap bisa dipaskan dengan tangan, dan tidak pernah dikira muka. */
+    @Test fun fotoTanpaMuka() {
+        val b = Bitmap.createBitmap(300, 400, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF6A8F5A.toInt()) }
+        val f = FotoMuka(b, pembacaUji())
+        assertNull(f.letak())
+        val tebakan = LetakFoto.tebakan(b)
+        assertNull(f.jala(tebakan))
+        for (lonjong in listOf(true, false)) assertTrue(f.ubah(tebakan, SuaraMuka.CEWEK, lonjong).kotak.count { it != 0 } > 2000)
+    }
+
+    /** Bentuk yang dikirim harus persis yang diterima server: 10056 byte, dan sama sesudah bolak-balik. */
     @Test fun mukaUtuhSesudahDikirim() {
         val m = mukaUji("4-panjang").bersuara(SuaraMuka.CEWEK)
-        assertEquals(3264, m.byte().size)
-        assertEquals(4352, m.teks().length)
+        assertEquals(10056, m.byte().size)
+        assertEquals(13408, m.teks().length)
         val lagi = MukaPixel.dari(m.teks())!!
         assertEquals(m, lagi)
         assertEquals(SuaraMuka.CEWEK, lagi.suara)
         assertTrue(m.kotak.contentEquals(lagi.kotak))
+        assertTrue(m.titik.contentEquals(lagi.titik))
         for (rusak in listOf("", "bukan base64!", m.teks().dropLast(4), "AAAA" + m.teks().drop(4))) assertNull(MukaPixel.dari(rusak))
     }
 
-    /** Warna rata-rata mukanya harus dekat dengan fotonya: gelap terangnya kulit orang tidak boleh berubah. */
+    /** Titiknya datang dari HP orang lain: letak yang ngawur pun tidak boleh membuat game berhenti. */
+    @Test fun titikNgawurTetapAman() {
+        val asli = mukaUji("1-pendek").byte()
+        val acak = java.util.Random(7)
+        val kanvas = Canvas(Bitmap.createBitmap(120, 120, Bitmap.Config.ARGB_8888))
+        repeat(60) { putaran ->
+            val isi = asli.copyOf()
+            for (i in 3 until 75) isi[i] = when (putaran) { 0 -> 0; 1 -> -1; else -> acak.nextInt(256).toByte() }
+            val m = MukaPixel.dari(isi)!!
+            for (e in Emot.WAJAH) for (t in listOf(0.2f, 0.9f)) PelukisEmot.lukis(kanvas, e, m, t, 0f, 0f, 120f)
+        }
+    }
+
+    /** Warna mukanya harus dekat dengan fotonya: gelap terangnya kulit orang tidak boleh berubah. */
     @Test fun warnaKulitnyaTetap() {
         for (n in listOf("1-pendek", "2-hijab", "3-kacamata", "4-panjang")) {
             val asli = potretUji(n)
-            val m = mukaUji(n)
-            val titik = listOf(20 to 44, 44 to 44, 32 to 24, 24 to 56, 40 to 56)
+            val f = FotoMuka(asli, pembacaUji())
+            val letak = f.letak()!!
+            val m = f.ubah(letak, SuaraMuka.COWOK, lonjong = false)
+            val balik = android.graphics.Matrix().also { letak.matriks(asli, 1f).invert(it) }
             var beda = 0
+            // Kedua pipi, dahi, dan dagu.
+            val titik = listOf(0.33f to 0.66f, 0.67f to 0.66f, 0.5f to 0.4f, 0.5f to 0.85f)
             for ((x, y) in titik) {
-                val a = asli.getPixel(x * asli.width / 64 + 4, y * asli.height / 64 + 4)
-                val b = m.kotak[y * 64 + x]
+                val p = floatArrayOf(x, y).also(balik::mapPoints)
+                val a = asli.getPixel(p[0].toInt(), p[1].toInt())
+                val b = m.kotak[(y * MukaPixel.SISI).toInt() * MukaPixel.SISI + (x * MukaPixel.SISI).toInt()]
                 beda += abs(Color.red(a) - Color.red(b)) + abs(Color.green(a) - Color.green(b)) + abs(Color.blue(a) - Color.blue(b))
             }
             assertTrue("$n meleset ${beda / titik.size / 3}", beda / titik.size / 3 < 14)
@@ -193,10 +265,13 @@ class EmotTest {
         // ...harus tetap di bawah jarinya sesudahnya.
         assertEquals(0.4f, sesudah[0], 0.002f)
         assertEquals(0.65f, sesudah[1], 0.002f)
-        // Mata yang ditemukan mendarat di garis matanya.
-        val l = LetakFoto.dariMata(f, android.graphics.PointF(200f, 180f), 90f)
-        val kiri = titik(l, 155f, 180f); val kanan = titik(l, 245f, 180f)
-        assertEquals(MukaPixel.MATA_KIRI / 64, kiri[0], 0.002f); assertEquals(MukaPixel.MATA_KANAN / 64, kanan[0], 0.002f); assertEquals(0.5f, kiri[1], 0.002f)
+        // Mata yang ditemukan mendarat di garis matanya, dan kepala yang miring ditegakkan.
+        for ((ay, by) in listOf(180f to 180f, 160f to 210f)) {
+            val l = LetakFoto.dariMata(f, android.graphics.PointF(155f, ay), android.graphics.PointF(245f, by))
+            val kiri = titik(l, 155f, ay); val kanan = titik(l, 245f, by)
+            assertEquals(MukaPixel.MATA_KIRI, kiri[0], 0.002f); assertEquals(MukaPixel.MATA_KANAN, kanan[0], 0.002f)
+            assertEquals(MukaPixel.Y_MATA, kiri[1], 0.002f); assertEquals(MukaPixel.Y_MATA, kanan[1], 0.002f)
+        }
     }
 
     /** Kamera HP menyimpan foto dalam posisi rebah dan menitipkan arahnya di EXIF. */

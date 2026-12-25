@@ -86,14 +86,15 @@ private class Lukisan(private val k: Canvas, private val emot: Emot, private val
     private val asal = Rect()
     private val tuju = RectF()
 
-    // Letak mata dan mulut di kisi, beda sedikit antara Piko dan muka orang.
-    private val petak = 26f / MukaPixel.SISI
-    private val kiriMuka = 3f
-    private val atasMuka = 2f
-    private val mataKiri = if (muka != null) kiriMuka + MukaPixel.MATA_KIRI * petak else 12.1f
-    private val mataKanan = if (muka != null) kiriMuka + MukaPixel.MATA_KANAN * petak else 19.9f
-    private val barisMata = if (muka != null) atasMuka + MukaPixel.Y_MATA * petak else 16f
-    private val barisMulut = if (muka != null) atasMuka + muka.barisMulut * petak else 21.4f
+    // Letak mata di kisi: milik Piko, atau milik orangnya sendiri.
+    // Muka orang dibesarkan sampai kepalanya memenuhi tempatnya, seberapa pun lebar rambutnya.
+    private val petak = muka?.batas?.let { b -> min(min(27f / (b[3] - b[1]), 27.5f / (b[2] - b[0])), 0.33f) } ?: 0f
+    private val kiriMuka = muka?.batas?.let { b -> 16f - (b[0] + b[2]) / 2f * petak } ?: 0f
+    private val atasMuka = muka?.batas?.let { b -> 27.8f - b[3] * petak } ?: 0f
+    private val mataKiri = if (muka != null) kiriMuka + muka.xMataKiri * petak else 12.1f
+    private val mataKanan = if (muka != null) kiriMuka + muka.xMataKanan * petak else 19.9f
+    private val barisMata = if (muka != null) atasMuka + muka.yMata * petak else 16f
+    private val barisMulut = 21.4f
 
     private fun gelombang(hz: Float, geser: Float = 0f) = sin((t * hz + geser) * 2 * PI).toFloat()
     /** 0 sampai 1 selama [lama] detik sejak [mulai]. */
@@ -107,6 +108,7 @@ private class Lukisan(private val k: Canvas, private val emot: Emot, private val
         return m[i] + (m[i + 1] - m[i]) * (p - i)
     }
 
+    private fun halus(v: Float): Float { val x = v.coerceIn(0f, 1f); return x * x * (3 - 2 * x) }
     private fun membal(v: Float): Float { val c = 1.7f; val q = v - 1; return 1 + (c + 1) * q * q * q + c * q * q }
 
     private fun kotak(cx: Float, cy: Float, w: Float, h: Float, warna: Int = TINTA, r: Float = 0.3f) {
@@ -158,7 +160,9 @@ private class Lukisan(private val k: Canvas, private val emot: Emot, private val
 
     /** Muka orang dengan [raut]-nya, di kisi yang sama dengan badan Piko. */
     private inline fun badanMuka(m: MukaPixel, raut: Raut.() -> Unit) {
-        val gambar = m.topeng("$tempat-${emot.id}").gambar(Raut().apply(raut))
+        // Mulai dari muka seperti di fotonya, baru rautnya berubah.
+        val r = Raut().apply { kadar = halus((t - 0.14f) / 0.24f) }.apply(raut)
+        val gambar = m.topeng("$tempat-${emot.id}").gambar(r, t)
         asal.set(0, 0, TopengMuka.LEBAR, TopengMuka.TINGGI)
         tuju.set(kiriMuka, atasMuka, kiriMuka + TopengMuka.LEBAR * petak, atasMuka + TopengMuka.TINGGI * petak)
         k.drawBitmap(gambar, asal, tuju, catMuka)
@@ -266,8 +270,8 @@ private class Lukisan(private val k: Canvas, private val emot: Emot, private val
         val ha = bicara(abs(gelombang(2.7f)))
         ubah(putar = gelombang(1.35f) * 9f, geserY = -ha * 1.7f) {
             if (muka != null) badanMuka(muka) {
-                buka = 4f + ha * 8f; lebarMulut = 11.5f; ujungKiri = 3.6f; ujungKanan = 3.6f
-                pejamKiri = 1; pejamKanan = 1; alisNaik = 1.5f + ha; merah = 0.25f
+                buka = 4f + ha * 9f; lebar = 1.16f; ujungKiri = 5f; ujungKanan = 5f
+                pejamKiri = 1f; pejamKanan = 1f; pejamTawa = true; alisNaik = 1.2f + ha; pipi = 1.6f + ha * 0.8f; merah = 0.2f
             } else {
                 badan(); mataLengkung(mataKiri); mataLengkung(mataKanan)
                 pipi(); mulutLebar(9f, 3.4f + ha * 2.6f)
@@ -282,12 +286,13 @@ private class Lukisan(private val k: Canvas, private val emot: Emot, private val
 
     private fun ledek() {
         val goyang = gelombang(2.2f)
-        val julur = membal(maju(0.12f, 0.25f)).coerceAtLeast(0f)
+        val julurnya = membal(maju(0.12f, 0.25f)).coerceAtLeast(0f)
         ubah(putar = goyang * 8f, geserX = goyang * 1.1f) {
             if (muka != null) badanMuka(muka) {
-                // Satu matanya melotot, satunya mengedip.
-                buka = 4.5f + bicara(0.2f) * 2.5f; lebarMulut = 9f; ujungKiri = 3f; ujungKanan = 3f; gigi = false; lidah = false
-                mataKiriX = 1.6f; mataKiriY = 1.9f; pejamKanan = 1; alisMiring = -1.5f; alisNaik = 1.5f
+                // Satu matanya melotot, satunya mengedip, lidahnya menjulur dan mengibas.
+                buka = 4f + bicara(0.2f) * 2.5f; ujungKiri = 3.6f; ujungKanan = 3.6f; gigi = 0; lidah = false
+                julur = 15f * julurnya; kibas = gelombang(3.6f) * 5f
+                besarKiri = 1.5f; pejamKanan = 1f; pejamTawa = true; alisMiring = -1f; alisNaik = 1.6f; pipi = 1f
             } else {
                 badan()
                 mataMelotot(mataKiri, 5f, 1.9f, goyang * 0.7f, 0.2f)
@@ -296,17 +301,16 @@ private class Lukisan(private val k: Canvas, private val emot: Emot, private val
                 pipi()
                 kotak(16f, barisMulut, 7.4f, 1.7f, TINTA, 0.8f)
             }
-            // Lidahnya menjulur dan mengibas.
-            val pangkal = barisMulut + if (muka != null) 1.1f else 0f
-            ubah(putar = gelombang(3.6f) * 13f, px = 16f, py = pangkal) {
-                val p1 = 5.6f * julur
-                kotak(16f, pangkal + p1 / 2, 4.9f, p1 + 0.9f, TINTA, 2f)
-                kotak(16f, pangkal + p1 / 2 - 0.2f, 3.7f, p1, JAMBU, 1.6f)
-                kotak(16f, pangkal + p1 * 0.4f, 0.6f, p1 * 0.6f, 0xFFD9437A.toInt())
+            // Lidah Piko menjulur dan mengibas.
+            if (muka == null) ubah(putar = gelombang(3.6f) * 13f, px = 16f, py = barisMulut) {
+                val p1 = 5.6f * julurnya
+                kotak(16f, barisMulut + p1 / 2, 4.9f, p1 + 0.9f, TINTA, 2f)
+                kotak(16f, barisMulut + p1 / 2 - 0.2f, 3.7f, p1, JAMBU, 1.6f)
+                kotak(16f, barisMulut + p1 * 0.4f, 0.6f, p1 * 0.6f, 0xFFD9437A.toInt())
             }
         }
         // Dua tangan di samping kepala, jarinya melambai.
-        if (julur > 0.3f) {
+        if (julurnya > 0.3f) {
             lengan(4f, 11f + goyang, 0.72f, TELAPAK, -24f + gelombang(3.6f) * 16f)
             lengan(28f, 11f - goyang, 0.72f, TELAPAK, 24f - gelombang(3.6f) * 16f, cermin = true)
         }
@@ -340,9 +344,10 @@ private class Lukisan(private val k: Canvas, private val emot: Emot, private val
         val besar = 5f + membal(maju(0.08f, 0.2f)) * 1.1f
         ubah(geserY = -lompat * 5f, geserX = getar, sy = 1f + lompat * 0.12f, py = 28f) {
             if (muka != null) badanMuka(muka) {
-                val x = membal(maju(0.05f, 0.2f)).coerceAtLeast(0f)
-                buka = 12f * x + gelombang(9f) * 0.6f; lebarMulut = 7.5f; ujungKiri = -1.5f; ujungKanan = -1.5f; gigi = false
-                mataKiriX = 1f + 0.55f * x; mataKiriY = 1f + 0.95f * x; mataKananX = mataKiriX; mataKananY = mataKiriY; alisNaik = 3.6f * x
+                val x = membal(maju(0.12f, 0.24f)).coerceAtLeast(0f)
+                kadar = 1f
+                buka = 12.8f * x + gelombang(9f) * 0.5f; lebar = 0.74f; ujungKiri = -1.5f; ujungKanan = -1.5f
+                besarKiri = 1f + 0.42f * x; besarKanan = besarKiri; alisNaik = 5f * x
             } else {
                 badan(); mataMelotot(mataKiri, besar, 1.7f); mataMelotot(mataKanan, besar, 1.7f)
                 alis(-14f, 2.2f); kotak(16f, barisMulut + 1.4f, 4.6f, 5.6f, TINTA, 2.2f); kotak(16f, barisMulut + 3f, 2.6f, 1.7f, JAMBU, 0.8f)
@@ -358,16 +363,17 @@ private class Lukisan(private val k: Canvas, private val emot: Emot, private val
         val sesak = bicara(abs(gelombang(1.6f)))
         ubah(geserY = sesak * 0.8f, sy = 1f - sesak * 0.03f, py = 28f) {
             if (muka != null) badanMuka(muka) {
-                buka = 4f + sesak * 6f; lebarMulut = 11f; ujungKiri = -4f; ujungKanan = -4f; gigi = false
-                pejamKiri = -1; pejamKanan = -1; alisMiring = -3.4f; merah = 0.4f
+                buka = 3f + sesak * 7f; ujungKiri = -4.6f; ujungKanan = -4.6f
+                pejamKiri = 1f; pejamKanan = 1f; alisMiring = -3.2f; alisNaik = 0.4f; merah = 0.35f
             } else {
                 badan(); mataPejam(mataKiri); mataPejam(mataKanan); alis(-22f, 0.2f)
                 kotak(16f, barisMulut + 0.9f, 8f, 3f + sesak * 1.4f, TINTA, 1.5f); kotak(16f, barisMulut + 1.7f + sesak * 0.5f, 4.4f, 1.3f, JAMBU, 0.6f)
             }
             // Dua aliran yang terus jatuh, bukan satu tetes.
             for (x in floatArrayOf(mataKiri, mataKanan)) {
-                kotak(x, (barisMata + 28f) / 2 + 1f, 3f, 27f - barisMata, 0xB36FC3FF.toInt(), 1.2f)
-                for (i in 0..2) { val umur = (t * 2.1f + i / 3f) % 1f; kotak(x + 0.4f, barisMata + 2f + umur * (24f - barisMata), 1.1f, 2.1f, denganAlpha(PUTIH, 0.85f), 0.5f) }
+                val w = if (muka != null) 2.1f else 3f
+                kotak(x, (barisMata + 28f) / 2 + 1f, w, 27f - barisMata, if (muka != null) 0x8C8FD2FF.toInt() else 0xB36FC3FF.toInt(), w * 0.4f)
+                for (i in 0..2) { val umur = (t * 2.1f + i / 3f) % 1f; kotak(x + w * 0.13f, barisMata + 2f + umur * (24f - barisMata), w * 0.37f, w * 0.7f, denganAlpha(PUTIH, 0.85f), w * 0.17f) }
             }
         }
         for (i in 0..5) {
@@ -396,7 +402,7 @@ private class Lukisan(private val k: Canvas, private val emot: Emot, private val
         ubah(putar = angguk * 4f - 2f, geserY = abs(angguk) * 0.8f) {
             if (muka != null) badanMuka(muka) {
                 // Senyum miring sebelah.
-                buka = bicara(0f) * 4.5f; lebarMulut = 9f; ujungKanan = 4.2f; ujungKiri = 0.6f; alisNaik = 1.2f; alisMiring = if (jatuh < 1f) 0f else -0.8f
+                buka = bicara(0f) * 5f; lebar = 1.05f; ujungKanan = 5f; ujungKiri = 0.4f; alisNaik = 1f
             } else {
                 badan(); if (jatuh < 1f) mataBiasa(); pipi()
                 kotak(15.6f, barisMulut + 0.6f, 5f, 1.6f); kotak(18.9f, barisMulut - 0.5f, 1.8f, 1.6f)
@@ -436,8 +442,8 @@ private class Lukisan(private val k: Canvas, private val emot: Emot, private val
         val getar = gelombang(12f) * 0.75f * panas
         ubah(geserX = getar, sx = 1f + panas * 0.05f, sy = 1f + panas * 0.05f) {
             if (muka != null) badanMuka(muka) {
-                buka = 3f + bicara(abs(gelombang(5f))) * 7f; lebarMulut = 11.5f; ujungKiri = -2.4f; ujungKanan = -2.4f; lidah = false
-                mataKiriX = 1.15f; mataKiriY = 1.25f; mataKananX = 1.15f; mataKananY = 1.25f; alisNaik = -2.2f * panas; alisMiring = 4f * panas; merah = panas
+                buka = 2.5f + bicara(abs(gelombang(5f))) * 7f; lebar = 1.08f; ujungKiri = -2.6f; ujungKanan = -2.6f; gigi = 2; lidah = false
+                pejamKiri = 0.3f; pejamKanan = 0.3f; alisNaik = -2.4f * panas; alisMiring = 3.4f * panas; merah = 0.85f * panas
             } else {
                 badan(rona = MERAH.takeIf { panas > 0.2f }); mataBiasa(3f); alis(24f, -1.3f)
                 // Gigi yang digertakkan.

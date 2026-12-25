@@ -78,10 +78,26 @@ HP (`SuaraEmot.kt`).
 
 ## Emot Wajah
 
-`emot/Foto.kt` membaca satu foto pilihan pemain, `PengubahMuka` mengubahnya jadi
-64×64 kotak, dan `TopengMuka` menggerakkannya. Letak mata selalu di kolom 24 dan 40,
-baris 32; baris mulutnya ikut tersimpan. Bentuk byte-nya harus sama dengan `FACE_*`
-di `packages/shared/src/constants/game.ts`.
+Satu foto pilihan pemain dibaca `emot/Foto.kt`, lalu semuanya terjadi di HP:
+
+1. `PembacaMuka` mencari mukanya, menandai 468 titiknya, dan memisahkan orangnya
+   dari latar.
+2. `PengubahMuka` memotong kepalanya (muka, telinga, rambut atau hijab, tanpa leher
+   dan baju) dan meringkasnya jadi 96×96 kotak dengan 255 warna.
+3. `TopengMuka` menggerakkannya dengan menarik kelopak, alis, bibir, pipi, dan
+   rahang orangnya sendiri. Letak 36 titik yang dipakainya ikut tersimpan.
+
+Bentuk byte-nya harus sama dengan `FACE_*` di `packages/shared/src/constants/game.ts`.
+
+Ketiga model di `assets/model` berasal dari MediaPipe (Google, Apache-2.0, lihat
+`assets/lisensi/Apache-MediaPipe.txt`), diubah bentuknya oleh `alat/model-muka.py`.
+Yang menjalankannya `Jaringan.kt`, tanpa pustaka tambahan. Semuanya 1,6 MB.
+
+Untuk menilai kemiripannya dengan foto sungguhan (jangan dimasukkan ke repo):
+
+    ./gradlew :app:testDebugUnitTest --tests '*EmotTest.lembarFoto' -Dpm.foto=<map foto>
+
+Hasilnya di `app/build/potret/foto-*.png`.
 
 Potret untuk tes dan muka contoh di toko adalah karangan (`alat/potret-uji.py`),
 bukan foto orang.

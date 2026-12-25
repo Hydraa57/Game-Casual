@@ -526,7 +526,7 @@ async function chatReport(input: Record<string, unknown>, deps: Deps) {
       report.message,
       String(report.nickname).slice(0, 40),
       // Laporan muka pixel (`wajah:...`) lebih panjang dari pesan mana pun.
-      String(report.text).slice(0, 5000),
+      String(report.text).slice(0, 14_000),
       Number(report.sentAt),
       author ?? null,
       reporter ?? null,

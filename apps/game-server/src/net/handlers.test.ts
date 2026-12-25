@@ -183,10 +183,10 @@ describe('koneksi dan kursi', () => {
     });
   });
 
-  /** Muka pixel yang sah: versi, suara, baris mulut, lalu isi sembarang. */
-  const muka = (isi: number, suara = 0, mulut = 50) => {
+  /** Muka pixel yang sah: versi, suara, cadangan, lalu isi sembarang. */
+  const muka = (isi: number, suara = 0, cadangan = 0) => {
     const data = Buffer.alloc(FACE_BYTES, isi);
-    data.set([FACE_VERSION, suara, mulut]);
+    data.set([FACE_VERSION, suara, cadangan]);
     return data.toString('base64');
   };
 
@@ -256,8 +256,7 @@ describe('koneksi dan kursi', () => {
       'x'.repeat(FACE_LENGTH + 1),
       '!'.repeat(FACE_LENGTH),
       'A'.repeat(FACE_LENGTH),
-      muka(7, 0, 41),
-      muka(7, 0, 57),
+      muka(7, 0, 1),
       muka(1, 2),
     ]) {
       expect((await a.emitWithAck('player:face', { face: rusak })).ok, rusak.slice(0, 5)).toBe(

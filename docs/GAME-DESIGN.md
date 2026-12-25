@@ -204,7 +204,7 @@ Pemain membawa empat emot, dikirim sekali ketuk dari bawah papan. Aturannya:
 | Paket Heboh | Penakut, Lemot, Badut, Joget, Tepuk, Dadah |
 | Emot Wajah | Ngakak, Ngeledek, Kaget, Nangis, Santai, Ngamuk, dengan muka dan suara pilihan sendiri |
 
-Muka pemain digerakkan dengan menarik gambarnya sendiri (`TopengMuka.kt`), bukan ditempeli mata kartun, jadi orangnya tetap dikenali di tiap raut.
+Muka pemain digerakkan dengan menarik gambarnya sendiri (`TopengMuka.kt`): kelopak, alis, bibir, pipi, dan rahangnya, bukan ditempeli mata atau mulut kartun. Tiap emot mulai dari muka seperti di fotonya, jadi orangnya dikenali dulu sebelum rautnya berubah.
 
 ## 5. Multiplayer — Papan Rebutan (2–4 pemain)
 

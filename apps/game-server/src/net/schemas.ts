@@ -11,8 +11,6 @@ import {
   TEAM_IDS,
   EMOTE_IDS,
   FACE_LENGTH,
-  FACE_MOUTH_MAX,
-  FACE_MOUTH_MIN,
   FACE_VERSION,
   REACTION_IDS,
   maskWords,
@@ -101,13 +99,8 @@ export const faceSchema = z.object({
     .length(FACE_LENGTH)
     .regex(/^[A-Za-z0-9+/]+$/)
     .refine((face) => {
-      const [version, voice, mouth = 0] = Buffer.from(face.slice(0, 4), 'base64');
-      return (
-        version === FACE_VERSION &&
-        (voice === 0 || voice === 1) &&
-        mouth >= FACE_MOUTH_MIN &&
-        mouth <= FACE_MOUTH_MAX
-      );
+      const [version, voice, spare] = Buffer.from(face.slice(0, 4), 'base64');
+      return version === FACE_VERSION && (voice === 0 || voice === 1) && spare === 0;
     })
     .nullable(),
 });

@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -36,6 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -61,6 +63,8 @@ import com.pixelmatrix.game.emot.AmbilSelfie
 import com.pixelmatrix.game.emot.Emot
 import com.pixelmatrix.game.emot.EmotBerputar
 import com.pixelmatrix.game.emot.Foto
+import com.pixelmatrix.game.emot.FotoMuka
+import com.pixelmatrix.game.emot.Jala
 import com.pixelmatrix.game.emot.LetakFoto
 import com.pixelmatrix.game.emot.MukaDiam
 import com.pixelmatrix.game.emot.MukaPixel
@@ -196,33 +200,37 @@ private fun PilihFoto(membaca: Boolean, gagal: Int?, onGaleri: () -> Unit, onKam
 internal fun Pengepas(foto: Bitmap, onFotoLain: () -> Unit, onPakai: (MukaPixel) -> Unit) {
     val alat = LocalAlat.current
     val t = LocalTema.current
+    val isi = remember(foto) { FotoMuka(foto, alat.pembacaMuka) }
+    // Satu per satu: hitungan untuk letak yang lama tidak boleh berebut dengan yang baru.
+    val antrean = remember { Dispatchers.Default.limitedParallelism(1) }
     var letak by remember(foto) { mutableStateOf(LetakFoto.tebakan(foto)) }
     var ketemu by remember(foto) { mutableStateOf<Boolean?>(null) }
     var suara by rememberSaveable { mutableStateOf(alat.emot.muka?.suara ?: SuaraMuka.COWOK) }
     var lonjong by rememberSaveable { mutableStateOf(false) }
-    // Kosong berarti dicari sendiri; terisi begitu pemainnya menggeser garis mulutnya.
-    var mulut by remember(foto) { mutableStateOf<Int?>(null) }
+    // Hanya dipakai kalau titik mukanya tidak terbaca.
+    var mulut by remember(foto) { mutableFloatStateOf(FotoMuka.MULUT) }
     var muka by remember(foto) { mutableStateOf<MukaPixel?>(null) }
     var dicoba by remember { mutableStateOf<Pair<PilihanEmot, Int>?>(null) }
     var hitung by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(foto) {
-        val hasil = withContext(Dispatchers.Default) { Foto.cariMuka(foto) }
+        val hasil = withContext(antrean) { isi.letak() }
         if (hasil != null) letak = hasil
         ketemu = hasil != null
     }
     LaunchedEffect(foto, letak, lonjong, mulut, ketemu) {
         // Selama jarinya masih bergerak, hitungan yang lama dibatalkan.
         if (ketemu == null) return@LaunchedEffect
-        delay(90)
-        muka = withContext(Dispatchers.Default) { Foto.ubah(foto, letak, suara, lonjong, mulut) }
+        if (muka != null) delay(90)
+        muka = withContext(antrean) { isi.ubah(letak, suara, lonjong, mulut) }
     }
     LaunchedEffect(suara) { muka = muka?.bersuara(suara); alat.suara.siapkanEmot(Emot.WAJAH.map { it to suara }) }
 
     val m = muka
+    val jala = remember(isi, letak, ketemu) { if (ketemu == true) isi.jala(letak) else null }
     Kartu(Modifier.fillMaxWidth()) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Teks(stringResource(if (ketemu == false) R.string.foto_pas_manual else R.string.foto_pas), badan(15.sp, true), rata = TextAlign.Center)
+            Teks(stringResource(if (ketemu == null) R.string.foto_mencari else if (jala == null) R.string.foto_pas_manual else R.string.foto_pas), badan(15.sp, true), rata = TextAlign.Center)
             val ket = stringResource(R.string.foto_kotak)
             Canvas(
                 Modifier.widthIn(max = 320.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(20.dp)).background(Color(0xFF9A9AA2)).semantics { contentDescription = ket }
@@ -234,13 +242,12 @@ internal fun Pengepas(foto: Bitmap, onFotoLain: () -> Unit, onPakai: (MukaPixel)
                     },
             ) {
                 drawIntoCanvas { it.nativeCanvas.drawBitmap(foto, letak.matriks(foto, size.width), Paint(Paint.FILTER_BITMAP_FLAG)) }
-                garisBantu(mulut ?: m?.barisMulut ?: MukaPixel.BARIS_MULUT)
+                if (jala != null) garisMuka(jala) else if (ketemu == false) garisBantu(mulut)
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                val kini = mulut ?: m?.barisMulut ?: MukaPixel.BARIS_MULUT
+            if (ketemu == false && jala == null) Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 Teks(stringResource(R.string.foto_mulut), badan(14.sp, true), warna = t.teksRedup)
-                TombolIkon(Ikon.ATAS, stringResource(R.string.foto_mulut_naik), { mulut = (kini - 1).coerceAtLeast(MukaPixel.MULUT_TERATAS) }, ukuran = 42.dp)
-                TombolIkon(Ikon.BAWAH, stringResource(R.string.foto_mulut_turun), { mulut = (kini + 1).coerceAtMost(MukaPixel.MULUT_TERBAWAH) }, ukuran = 42.dp)
+                TombolIkon(Ikon.ATAS, stringResource(R.string.foto_mulut_naik), { mulut = (mulut - 0.012f).coerceAtLeast(FotoMuka.MULUT_TERATAS) }, ukuran = 42.dp)
+                TombolIkon(Ikon.BAWAH, stringResource(R.string.foto_mulut_turun), { mulut = (mulut + 0.012f).coerceAtMost(FotoMuka.MULUT_TERBAWAH) }, ukuran = 42.dp)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 Box(Modifier.size(124.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF1B0F42)), contentAlignment = Alignment.Center) {
@@ -264,16 +271,30 @@ internal fun Pengepas(foto: Bitmap, onFotoLain: () -> Unit, onPakai: (MukaPixel)
     TombolLembut(stringResource(R.string.foto_lain), onFotoLain, Modifier.fillMaxWidth(), Ikon.ULANG)
 }
 
-/** Lonjong muka, dua mata, dan mulut, persis di tempat yang dipakai pelukisnya. */
-private fun DrawScope.garisBantu(mulut: Int) {
-    val u = size.width / MukaPixel.SISI
-    val putus = PathEffect.dashPathEffect(floatArrayOf(4.5f * u / 2, 3f * u / 2))
-    for ((warna, tebal) in listOf(Color(0x99000000) to u * 0.95f, Color.White to u * 0.45f)) {
-        val garis = Stroke(tebal, cap = StrokeCap.Round, pathEffect = putus)
-        drawOval(warna, Offset(12.5f * u, 5f * u), Size(39f * u, 57f * u), style = garis)
-        for (x in listOf(MukaPixel.MATA_KIRI, MukaPixel.MATA_KANAN)) drawOval(warna, Offset((x - 5.5f) * u, (MukaPixel.Y_MATA - 3.6f) * u), Size(11f * u, 7.2f * u), style = Stroke(tebal))
-        drawArc(warna, 25f, 130f, false, Offset(24f * u, (mulut - 9f) * u), Size(16f * u, 10f * u), style = Stroke(tebal, cap = StrokeCap.Round))
+/** Garis putus-putus dengan bayangannya, supaya terlihat di foto terang maupun gelap. */
+private inline fun DrawScope.bergaris(gambar: DrawScope.(Color, Stroke, Stroke) -> Unit) {
+    val u = size.width / 64f
+    val putus = PathEffect.dashPathEffect(floatArrayOf(2.25f * u, 1.5f * u))
+    for ((warna, tebal) in listOf(Color(0x99000000) to u * 0.95f, Color.White to u * 0.45f)) gambar(warna, Stroke(tebal, cap = StrokeCap.Round, pathEffect = putus), Stroke(tebal, cap = StrokeCap.Round))
+}
+
+/** Lonjong muka, dua mata, dan mulut, untuk dipaskan dengan tangan. */
+private fun DrawScope.garisBantu(mulut: Float) = bergaris { warna, putus, utuh ->
+    val s = size.width
+    drawOval(warna, Offset(0.195f * s, 0.08f * s), Size(0.61f * s, 0.89f * s), style = putus)
+    for (x in listOf(MukaPixel.MATA_KIRI, MukaPixel.MATA_KANAN)) drawOval(warna, Offset((x - 0.086f) * s, (MukaPixel.Y_MATA - 0.056f) * s), Size(0.172f * s, 0.112f * s), style = utuh)
+    drawArc(warna, 25f, 130f, false, Offset(0.375f * s, (mulut - 0.14f) * s), Size(0.25f * s, 0.156f * s), style = utuh)
+}
+
+/** Garis muka yang terbaca di fotonya. */
+private fun DrawScope.garisMuka(j: Jala) = bergaris { warna, putus, utuh ->
+    fun jalur(titik: IntArray, tutup: Boolean) = Path().apply {
+        titik.forEachIndexed { i, n -> if (i == 0) moveTo(j.x(n) * size.width, j.y(n) * size.width) else lineTo(j.x(n) * size.width, j.y(n) * size.width) }
+        if (tutup) close()
     }
+    drawPath(jalur(Jala.LUAR, true), warna, style = putus)
+    for (t in Jala.MATA) drawPath(jalur(t, true), warna, style = utuh)
+    drawPath(jalur(Jala.BIBIR_LUAR, true), warna, style = utuh)
 }
 
 @Composable
