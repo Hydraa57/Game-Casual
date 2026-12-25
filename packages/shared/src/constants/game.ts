@@ -382,13 +382,13 @@ export const MP_TICK_BROADCAST_MS = 250;
 /**
  * Jarak antar pengukuran latensi.
  *
- * 3 detik: cukup rapat untuk menangkap koneksi yang memburuk di tengah match,
- * cukup jarang untuk tidak menambah beban yang justru ingin diukur. Satu
+ * 2 detik: cukup rapat supaya lawan yang tersendat ketahuan dalam hitungan
+ * detik, cukup jarang untuk tidak menambah beban yang justru ingin diukur. Satu
  * pengukuran hanyalah paket kosong bolak-balik, tapi mengirimnya tiap 250 ms
  * (seirama tick) berarti menambah lalu lintas di jalur yang sedang sesak —
  * pengukurannya sendiri akan memperburuk angkanya.
  */
-export const PING_INTERVAL_MS = 3000;
+export const PING_INTERVAL_MS = 2000;
 
 /**
  * Berapa lama server menunggu balasan ping sebelum menyerah untuk sampel itu.
@@ -406,6 +406,28 @@ export const PING_INTERVAL_MS = 3000;
  * dan itu bukan ukuran koneksinya, itu ukuran berapa lama layarnya mati.
  */
 export const PING_TIMEOUT_MS = 8000;
+
+/**
+ * Kapan lawan boleh disebut lag, putus, atau AFK. Dipakai `engine/presence`.
+ *
+ * LAG_LATENCY_MS: papan bergeser terasa di sekitar sini; di bawahnya cukup
+ * angka dan warnanya yang bicara.
+ * LAG_SILENT_MS: ping yang belum dijawab selama ini sudah pasti bukan jaringan
+ * lambat biasa, jadi tidak perlu menunggu batas 8 detik di atas.
+ * OFFLINE_SILENT_MS: sinyal yang hilang total baru ketahuan soketnya setelah
+ * 45 detik. Lawannya tidak perlu menunggu selama itu untuk tahu.
+ */
+export const LAG_LATENCY_MS = 400;
+export const LAG_SILENT_MS = 1200;
+export const OFFLINE_SILENT_MS = 6000;
+
+/**
+ * Lama tidak mengetuk sebelum disebut AFK.
+ *
+ * Target selalu ada yang baru dalam dua sampai tiga detik, jadi 12 detik tanpa
+ * satu ketukan pun, benar atau salah, berarti tangannya memang tidak di layar.
+ */
+export const AFK_AFTER_MS = 12_000;
 
 // ---------------------------------------------------------------------------
 // Peringatan akhir match (multiplayer)
@@ -555,6 +577,10 @@ export const CHAT_HISTORY_LIMIT = 30;
  */
 export const CHAT_RATE_MAX = 5;
 export const CHAT_RATE_WINDOW_MS = 5000;
+
+/** Laporan pesan per orang; cukup untuk satu percakapan yang buruk, tidak untuk iseng. */
+export const CHAT_REPORT_MAX = 5;
+export const CHAT_REPORT_WINDOW_MS = 10 * 60 * 1000;
 
 /**
  * Reaksi sesudah match. Pilihannya tetap dan tidak ada teks bebas, jadi boleh

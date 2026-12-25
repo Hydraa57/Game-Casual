@@ -49,6 +49,7 @@ function Privacy() {
           <li>{t('androidSolo')}</li>
           <li>{t('androidStorage')}</li>
           <li>{t('androidBareng')}</li>
+          <li>{t('androidChat')}</li>
           <li>{t('androidPermissions')}</li>
         </ul>
       </section>

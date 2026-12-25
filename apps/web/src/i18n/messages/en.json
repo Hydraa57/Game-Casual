@@ -158,7 +158,12 @@
     "muteOn": "Sound: on",
     "muteOff": "Sound: off",
     "down": "DOWN",
-    "afkShort": "AFK",
+    "presence": {
+      "lag": "LAG",
+      "afk": "AFK",
+      "offline": "OFF",
+      "left": "LEFT"
+    },
     "knockedOut": "NO LIVES LEFT",
     "knockedOutHint": "Back with full lives in a moment.",
     "eliminated": "ELIMINATED",
@@ -353,7 +358,8 @@
     "androidTitle": "The Android app",
     "androidSolo": "Classic, Daily, Blitz, and Duel can be played without internet, and without an account your scores are not sent anywhere.",
     "androidStorage": "Your progress (high scores, stats, missions, achievements, and settings) is stored on your phone and is not sent to our servers. If Android backup is on, Google keeps a copy in your own Google account, including the sign-in key of your Pixel Matrix account, so everything can move to a new phone.",
-    "androidBareng": "If you choose multiplayer or look for opponents, your name, character, and taps are sent to the multiplayer server so your opponents, who may be strangers, can see you in the lobby and on the scoreboard. With people you are matched with at random there is no chat, only five emoji on the results screen.",
+    "androidBareng": "If you choose multiplayer or look for opponents, your name, character, and taps are sent to the multiplayer server so your opponents, who may be strangers, can see you in the lobby and on the scoreboard. They can also see your ping and whether you are lagging, AFK, or offline. With people you are matched with at random there is no chat, only five emoji on the results screen.",
+    "androidChat": "Messages you write in a lobby only go to the people in that room. The server keeps them in memory while the room exists, and then they are gone. If someone reports a message, its text, the sender's name, and the accounts involved (if any) are kept for up to 90 days for review. You can mute or report another player's message by tapping it.",
     "androidPermissions": "The app uses the internet and network status permissions for multiplayer, leaderboards, and Google Play, and VIBRATE for haptic feedback. There is no permission to read your location, contacts, photos, or files.",
     "adsTitle": "If ads are added later",
     "adsWhat": "The app does not show ads right now. If they are added, they will be small banners from Google AdMob. To show ads, measure them, and prevent fraud, Google collects your IP address (which can suggest an approximate location), interactions with the app and its ads, performance and crash data, and the advertising ID and device identifiers.",

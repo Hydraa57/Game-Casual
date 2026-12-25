@@ -122,6 +122,8 @@ async function route(request: Request, deps: Deps): Promise<object> {
       return identity(await authed(request, deps));
     case 'POST online-result':
       return onlineResult(await body(request), deps);
+    case 'POST chat-report':
+      return chatReport(await body(request), deps);
     default:
       throw new Refusal('notFound', 404);
   }
@@ -478,7 +480,8 @@ const uuids = (value: unknown): string[] =>
     ? [...new Set(value as string[])]
     : [];
 
-async function onlineResult(input: Record<string, unknown>, deps: Deps) {
+/** Isi pesan yang benar-benar ditandatangani server main bareng. */
+async function fromServer(input: Record<string, unknown>, deps: Deps) {
   const { key, body: signed, signature } = input;
   if (typeof key !== 'string' || typeof signed !== 'string' || typeof signature !== 'string') {
     throw new Refusal('badRequest', 400);
@@ -490,12 +493,41 @@ async function onlineResult(input: Record<string, unknown>, deps: Deps) {
     new TextEncoder().encode(signed),
   );
   if (!genuine) throw new Refusal('badSignature', 401);
+  return JSON.parse(signed) as Record<string, unknown>;
+}
 
-  const result = JSON.parse(signed) as Record<string, unknown>;
+const isRecent = (at: unknown, deps: Deps): boolean =>
+  Math.abs(deps.now() - Number(at)) < RESULT_MAX_AGE_MS;
+
+async function chatReport(input: Record<string, unknown>, deps: Deps) {
+  const report = await fromServer(input, deps);
+  if (!UUID.test(String(report.message)) || !isRecent(report.reportedAt, deps)) {
+    throw new Refusal('badRequest', 400);
+  }
+  const [author, reporter] = [uuids([report.author])[0], uuids([report.reporter])[0]];
+  await deps.db.query(
+    `insert into game.chat_reports (message_id, nickname, message, sent_at, author_id, reporter_id)
+     values ($1, $2, $3, to_timestamp($4::float8 / 1000),
+             (select id from game.players where id = $5), (select id from game.players where id = $6))
+     on conflict (message_id) do update set reports = game.chat_reports.reports + 1`,
+    [
+      report.message,
+      String(report.nickname).slice(0, 40),
+      String(report.text).slice(0, 400),
+      Number(report.sentAt),
+      author ?? null,
+      reporter ?? null,
+    ],
+  );
+  await deps.db.query(`delete from game.chat_reports where sent_at < now() - interval '90 days'`);
+  return { ok: true };
+}
+
+async function onlineResult(input: Record<string, unknown>, deps: Deps) {
+  const result = await fromServer(input, deps);
   const players = uuids(result.players);
   const winners = uuids(result.winners).filter((id) => players.includes(id));
-  const age = deps.now() - Number(result.endedAt);
-  if (!UUID.test(String(result.match)) || !(Math.abs(age) < RESULT_MAX_AGE_MS)) {
+  if (!UUID.test(String(result.match)) || !isRecent(result.endedAt, deps)) {
     throw new Refusal('badRequest', 400);
   }
 

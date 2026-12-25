@@ -14,6 +14,7 @@ import {
   MP_MAX_KNOCKOUTS,
   MP_STARTING_LIVES,
   MP_TICK_BROADCAST_MS,
+  presenceOf,
   referenceLatencyMs,
   mpLevelProgress,
   SERVER_TICK_MS,
@@ -34,6 +35,7 @@ import type {
   GameState,
   MatchResultEntry,
   Pixel,
+  Presence,
   ResyncPayload,
   ScoreboardEntry,
   ScoreState,
@@ -65,6 +67,8 @@ interface PlayerStats {
   userId: string | null;
   /** Keluar sebelum match selesai. */
   left: boolean;
+  /** Ketukan terakhirnya, benar atau salah; dipakai untuk mengenali AFK. */
+  lastTapAt: number;
   score: ScoreState;
   /**
    * Waktu (epoch ms) sampai pemain bisa mengetuk lagi setelah nyawanya habis;
@@ -163,6 +167,7 @@ export class Match {
         knockouts: 0,
         eliminated: false,
         left: false,
+        lastTapAt: Date.now(),
         bot: player.bot,
         team,
       });
@@ -257,6 +262,7 @@ export class Match {
 
     const player = this.players.get(playerId);
     if (!player) return;
+    player.lastTapAt = Date.now();
 
     // Pemain yang beku atau tereliminasi: ketukannya diabaikan sepenuhnya,
     // bahkan sebelum rate limiter, supaya menggeprek layar tidak menghabiskan
@@ -619,6 +625,7 @@ export class Match {
     this.board = { ...this.board, status: 'running' };
     this.lastTickAt = Date.now();
     this.lastBroadcastAt = 0;
+    for (const player of this.players.values()) player.lastTapAt = this.lastTickAt;
 
     this.io.to(this.room.code).emit('game:started', {
       targetColors: this.board.board.targetColors,
@@ -717,7 +724,9 @@ export class Match {
       revived = true;
       for (const id of stats.members) {
         const anggota = this.players.get(id);
-        if (anggota) anggota.score = { ...anggota.score, lives: MP_STARTING_LIVES, combo: 0 };
+        if (!anggota) continue;
+        anggota.score = { ...anggota.score, lives: MP_STARTING_LIVES, combo: 0 };
+        anggota.lastTapAt = now;
       }
     }
 
@@ -728,6 +737,7 @@ export class Match {
       if (player.eliminated || !hasThawed(player.frozenUntil, now)) continue;
       player.frozenUntil = 0;
       player.score = { ...player.score, lives: MP_STARTING_LIVES, combo: 0 };
+      player.lastTapAt = now;
       revived = true;
     }
 
@@ -940,6 +950,7 @@ export class Match {
       // diketahui pemain lain.
       connected: this.room.get(id)?.connected === true,
       latencyMs: this.room.get(id)?.latencyMs ?? null,
+      presence: this.presenceOf(id, player),
       // Penahanan penyetaraan ping. Dikirim ke SEMUA pemain, bukan hanya ke
       // yang ditahan: kalau angkanya disembunyikan, pemain berping bagus cuma
       // merasakan permainannya jadi lebih lamban tanpa penjelasan apa pun, dan
@@ -947,6 +958,23 @@ export class Match {
       fairDelayMs: this.equalizeDelayFor(id),
       bot: player.bot,
     }));
+  }
+
+  private presenceOf(id: string, player: PlayerStats): Presence {
+    if (player.bot !== null) return 'ok';
+    const now = Date.now();
+    const seat = this.room.get(id);
+    // Selama beku ketukannya memang ditolak, dan yang sudah mati tidak punya
+    // apa pun untuk diketuk. Diam di dua keadaan itu bukan AFK.
+    const idleSince = Math.max(player.lastTapAt, this.frozenUntilOf(player), seat?.backAt ?? 0);
+    return presenceOf({
+      left: player.left || !seat,
+      connected: seat?.connected === true,
+      away: seat?.away === true,
+      silentMs: seat?.silentSince == null ? 0 : now - seat.silentSince,
+      lastRttMs: seat?.lastRttMs ?? null,
+      idleMs: this.eliminatedOf(player) ? 0 : now - idleSince,
+    });
   }
 
   /**

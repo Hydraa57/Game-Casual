@@ -24,6 +24,7 @@ import type {
 import { ChatPanel } from './ChatPanel';
 import { ConfirmDialog } from './ConfirmDialog';
 import { PingBadge } from './PingBadge';
+import { PresenceTag } from './PresenceTag';
 import { PrefetchGame } from './PrefetchGame';
 
 export interface RoomLobbyProps {
@@ -449,6 +450,7 @@ function PlayerRow({
           // memulai tanpa menunggu koneksi yang buruk.
           <PingBadge latencyMs={player.latencyMs} connected={player.connected} />
         )}
+        {player.connected && player.away && <PresenceTag presence="afk" />}
         {player.bot !== null && isHost ? (
           <button
             className={`btn btn--small btn--ghost${compact ? ' btn--tiny' : ''}`}

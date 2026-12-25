@@ -27,13 +27,14 @@ GAME MODES
 • Blitz 60: sixty seconds, no lives, all score
 • Duel: two players, two boards, one phone
 • Find opponents: get matched with whoever is online, or a bot when it's quiet
-• Play together: make a room for 2 to 8 friends, with teams and bots
+• Play together: make a room for 2 to 8 friends, chat in the lobby, add teams and bots
 
 TAKE NUMBER ONE
 • Classic and Blitz leaderboards, weekly and all time
 • A Daily board that starts fresh every day
 • A ranking of online wins against real players
 • Scores are recomputed on the server, so cheats don't get in
+• See everyone's ping, and who is lagging, AFK, or offline
 
 THINGS TO COLLECT
 • 5 pixel shapes: Candy, Retro, Crystal, Marble, Neon
@@ -55,5 +56,5 @@ Free. You only need an account to join the leaderboards, and it takes just a nam
 ## What's new (max 500)
 
 ```
-Leaderboards! Create an account with just a name and go for number one in Classic, Daily, Blitz, and online. Find opponents matches you with whoever is online, or a bot when it's quiet. After a match, send your opponent an emoji.
+Chat in the lobby before the match starts. While you play together, you can now see everyone's ping, and who is lagging, AFK, offline, or out.
 ```

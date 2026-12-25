@@ -2,6 +2,7 @@ package com.pixelmatrix.game.online
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -90,6 +91,12 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         private set
     var match by mutableStateOf<KeadaanMatch?>(null)
         private set
+    /** Match sedang jalan tapi kabar dari server berhenti datang: yang tersendat sinyal kita sendiri. */
+    var tersendat by mutableStateOf(false)
+        private set
+    private var berjalan = false
+    private var kabarTerakhir = 0L
+    private var diLatar = false
     var hasil by mutableStateOf<HasilMatch?>(null)
         private set
     var hasilRonde by mutableStateOf<HasilRonde?>(null)
@@ -104,6 +111,12 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     /** Reaksi terakhir tiap pemain di layar hasil; nomornya naik supaya emoji yang sama pun muncul lagi. */
     val reaksi = mutableStateMapOf<String, Pair<Int, String>>()
     private var nomorReaksi = 0
+    /** Obrolan lobby; ikut hilang begitu keluar dari room. */
+    val chat = mutableStateListOf<PesanChat>()
+    /** Pesan terbaru tiap orang, ditampilkan sebentar di baris namanya. */
+    val gelembung = mutableStateMapOf<String, PesanChat>()
+    /** Orang yang pesannya disembunyikan di HP ini, dengan namanya. */
+    val bisu = mutableStateMapOf<String, String>()
     val avatarPencari: String get() = pencari?.second ?: alat.gudang.setelan.avatar
 
     private var kunciSesi: String? = null
@@ -137,6 +150,15 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     /** Aplikasi dibuka lagi: koneksi yang ditinggal bisa sudah mati tanpa kabar. */
     fun dibukaLagi() { if (soket.hidup) periksa() else soket.cobaSekarang() }
 
+    /** Layarnya mati atau pindah aplikasi. Lawan diberi tahu supaya tidak mengira sinyalnya yang jelek. */
+    fun ditinggal(ya: Boolean) {
+        if (diLatar == ya) return
+        diLatar = ya
+        if (room != null) kabarkanLatar()
+    }
+
+    private fun kabarkanLatar() = soket.kirim("player:away", buildJsonObject { put("away", diLatar) })
+
     fun tutup() {
         if (antrean != null) soket.kirim("queue:leave")
         if (room != null) soket.kirim("room:leave")
@@ -159,6 +181,9 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         jam += dt
         efek.maju(min(dt, 100f) / 1000f)
         frame.longValue++
+        // Papan skor datang empat kali sedetik, jadi hening selama ini bukan kebetulan.
+        val hening = berjalan && System.nanoTime() - kabarTerakhir > HENING_NS
+        if (hening != tersendat) tersendat = hening
     }
 
     // ---------------------------------------------------------- perintah
@@ -185,7 +210,9 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         kunciSesi = m.sessionKey
         saya = m.playerId
         room = m.roomState
+        chat.clear(); chat += m.chat
         soket.batasRoomMs = BATAS_SUNYI_ROOM_MS
+        if (diLatar) kabarkanLatar()
         if (!sambungUlang) { match = null; hasil = null }
     }
 
@@ -245,6 +272,8 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         kunciSesi = null
         soket.batasRoomMs = null
         room = null; saya = null; match = null; hasil = null; galat = null
+        berjalan = false
+        chat.clear(); gelembung.clear(); bisu.clear()
         alat.suara.irama(0, 0.0)
         alat.suara.suasana(Suasana.MENU)
     }
@@ -277,6 +306,17 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     /** Jalan pintas: buat room, isi satu bot, langsung mulai. */
     fun lawanBot(nama: String, avatar: String, tingkat: String) =
         buatRoom(nama, avatar, SetelanRoom(2, 1000, 180)) { tambahBot(tingkat) { mulai() } }
+
+    /** [sesudah] menerima kode galatnya, atau `null` kalau pesannya terkirim. */
+    fun kirimChat(isi: String, sesudah: (String?) -> Unit) = tanya("chat:send", buildJsonObject { put("text", isi) }, sesudah)
+
+    fun laporkan(p: PesanChat, sesudah: (Boolean) -> Unit) = tanya("chat:report", buildJsonObject { put("messageId", p.id) }) { sesudah(it == null) }
+
+    /** Seperti [minta], tapi tanpa mengunci tombol lain di lobby. */
+    private fun tanya(nama: String, isi: JsonElement, sesudah: (String?) -> Unit) = soket.kirim(nama, isi) { jawab ->
+        val b = jawab?.let { runCatching { json.decodeFromJsonElement<Balasan>(it) }.getOrNull() }
+        sesudah(if (b?.ok == true) null else b?.error?.code ?: "TIMEOUT")
+    }
 
     fun kirimReaksi(id: String) = soket.kirim("match:react", buildJsonObject { put("reaction", id) })
 
@@ -313,6 +353,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
                 kunciSesi = null
                 soket.batasRoomMs = null
                 room = null; match = null; hasil = null
+                berjalan = false
                 galat = "SEAT_LOST"
                 alat.suara.suasana(Suasana.MENU)
             }
@@ -378,6 +419,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     override fun kejadian(nama: String, isi: JsonElement?, balas: ((JsonElement?) -> Unit)?) {
         // Server yang mengukur ping; balas dulu, baru kerjakan yang lain.
         if (nama == "net:ping") { balas?.invoke(null); return }
+        kabarTerakhir = System.nanoTime()
         try {
             tangani(nama, isi)
         } catch (e: Exception) {
@@ -404,6 +446,15 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
                 val emoji = REAKSI[r.reaction] ?: return
                 reaksi[r.playerId] = ++nomorReaksi to emoji
                 alat.suara.main(Efek.KETUK, laju = if (r.playerId == saya) 1f else 1.35f)
+            }
+            "chat:message" -> {
+                val p = baca<PesanChat>(isi)
+                chat += p
+                if (chat.size > RIWAYAT_CHAT) chat.removeAt(0)
+                if (p.playerId != saya && p.playerId !in bisu) {
+                    gelembung[p.playerId] = p
+                    if (match == null) { alat.suara.main(Efek.KETUK, laju = 1.35f); alat.getar.rasakan(Getaran.TIPIS) }
+                }
             }
             "server:shutdown" -> diperbarui = true
             "error" -> galat = baca<Galat>(isi).code
@@ -563,6 +614,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
 
     private fun detak(d: Detak) {
         if (hasil != null) return
+        berjalan = true
         if (match == null) match = KeadaanMatch(target = room?.settings?.targetScore ?: 0)
         terapkanSkor(d.scoreboard, d.teams)
         val m = match ?: return
@@ -607,6 +659,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         efek.runtuhkan(daftar) { ubin.ambil(it, true) }
         daftar = emptyList()
         efek.demam = false; efek.energi = 0f; efek.bahaya = 0f
+        berjalan = false
         hasil = h
         val aku = h.ranking.find { it.playerId == saya }
         val menang = menangkah(h)
@@ -634,5 +687,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     private companion object {
         const val BATAS_PERIKSA_MS = 6_000L
         const val BATAS_SUNYI_ROOM_MS = 12_000L
+        const val RIWAYAT_CHAT = 30
+        const val HENING_NS = 1_200_000_000L
     }
 }

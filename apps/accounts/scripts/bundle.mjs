@@ -29,7 +29,7 @@ await build({
   ...umum,
   stdin: {
     contents:
-      "export { ACCOUNT_TOKEN_PREFIX, AVATAR_IDS, NICKNAME_MAX_LENGTH, parseReplay, replayRound } from '@pixelmatrix/shared';",
+      "export { ACCOUNT_TOKEN_PREFIX, AVATAR_IDS, BLOCKED_ANYWHERE, BLOCKED_EXACT, NICKNAME_MAX_LENGTH, parseReplay, readLeet, replayRound } from '@pixelmatrix/shared';",
     resolveDir: akar,
   },
   outfile: resolve(akar, 'dist/engine.ts'),

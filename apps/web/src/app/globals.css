@@ -1505,6 +1505,16 @@ h3 {
   line-height: 1.7;
 }
 
+.tagGone--afk {
+  background: var(--accent);
+  color: #3b2200;
+}
+
+.tagGone--left {
+  background: #4a4658;
+  color: #fff;
+}
+
 .teamBar__side--a {
   border-color: var(--sky);
 }

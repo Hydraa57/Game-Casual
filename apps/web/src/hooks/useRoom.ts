@@ -131,12 +131,20 @@ export function useRoom(): UseRoom {
     // padahal itu waktu pemrosesan kita sendiri.
     socket.on('net:ping', (ack) => ack());
 
+    // Pindah tab atau aplikasi diberi tahu ke lawan, supaya diamnya tidak dikira
+    // sinyal yang jelek.
+    const reportAway = (): void => {
+      if (socket.connected) socket.emit('player:away', { away: document.hidden });
+    };
+    document.addEventListener('visibilitychange', reportAway);
+
     if (process.env.NODE_ENV !== 'production') {
       // Kait uji end-to-end; tidak ada di build produksi.
       (window as unknown as { __pmSocket?: GameSocket }).__pmSocket = socket;
     }
 
     return () => {
+      document.removeEventListener('visibilitychange', reportAway);
       socket.removeAllListeners();
       socket.disconnect();
       socketRef.current = null;

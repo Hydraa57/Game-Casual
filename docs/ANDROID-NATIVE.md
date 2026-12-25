@@ -488,8 +488,7 @@ memberi rasa aman yang tidak berdasar.
       jalan supaya umpan baliknya tidak ikut hilang
 - [ ] Alamat game-server diisi (`ALAMAT_GAME_SERVER`) — tanpa ini main bareng
       menampilkan penjelasan, bukan mencoba menyambung ke alamat kosong
-- [ ] Chat lobby, mode beregu, ubah pengaturan room, reconnect mid-match —
-      keempatnya sudah jalan di web dan sudah didukung server
+- [x] Chat lobby, mode beregu, ubah pengaturan room, reconnect mid-match
 - [ ] Layar Papan Skor & Pengaturan
 - [x] Kebijakan privasi terbit di `/privacy` (id + en)
 - [ ] Keystore penandatanganan — **dibuat di mesin pemilik, tidak pernah masuk

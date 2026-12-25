@@ -69,6 +69,21 @@ create table if not exists game.name_reports (
 );
 create index if not exists name_reports_reporter on game.name_reports (reporter_id);
 
+-- Pesan lobby yang dilaporkan. Hanya yang dilaporkan yang pernah sampai ke sini;
+-- chat lainnya hilang bersama room-nya. Dihapus sendiri setelah 90 hari.
+create table if not exists game.chat_reports (
+  message_id uuid primary key,
+  nickname text not null,
+  message text not null,
+  sent_at timestamptz not null,
+  author_id uuid references game.players (id) on delete set null,
+  reporter_id uuid references game.players (id) on delete set null,
+  reports integer not null default 1,
+  reported_at timestamptz not null default now()
+);
+create index if not exists chat_reports_author on game.chat_reports (author_id);
+create index if not exists chat_reports_reporter on game.chat_reports (reporter_id);
+
 create table if not exists game.rate_limits (
   key text primary key,
   resets_at timestamptz not null,
@@ -83,4 +98,5 @@ alter table game.scores enable row level security;
 alter table game.used_replays enable row level security;
 alter table game.online_wins enable row level security;
 alter table game.name_reports enable row level security;
+alter table game.chat_reports enable row level security;
 alter table game.rate_limits enable row level security;

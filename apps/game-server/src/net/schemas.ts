@@ -10,6 +10,7 @@ import {
   NICKNAME_MIN_LENGTH,
   TEAM_IDS,
   REACTION_IDS,
+  maskWords,
 } from '@pixelmatrix/shared';
 // Bentuk `* as z` yang membuat bagian zod yang tidak dipakai (puluhan bahasa pesan
 // galat) bisa dibuang saat server disatukan jadi satu berkas.
@@ -80,6 +81,8 @@ export const updateSettingsSchema = z.object({
 
 export const readySchema = z.object({ ready: z.boolean() });
 
+export const awaySchema = z.object({ away: z.boolean() });
+
 export const setTeamSchema = z.object({ team: z.enum(TEAM_IDS) });
 
 /**
@@ -116,8 +119,11 @@ export const chatSchema = z.object({
     .max(CHAT_MAX_LENGTH)
     // eslint-disable-next-line no-control-regex -- karakter kontrol memang yang disasar di sini
     .transform((value) => value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim())
-    .refine((value) => value.length >= 1),
+    .refine((value) => value.length >= 1)
+    .transform(maskWords),
 });
+
+export const reportChatSchema = z.object({ messageId: z.uuid() });
 
 export const addBotSchema = z.object({ difficulty: z.enum(BOT_DIFFICULTIES) });
 

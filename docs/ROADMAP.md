@@ -176,7 +176,7 @@ Rincian lengkap, jebakan pnpm+RN yang sudah kena, dan sisa jalannya ada di
       target, pixel yang melompat masuk — plus setelan "Hapus animasi" Android
       yang dihormati
 - [ ] `ALAMAT_GAME_SERVER` diisi supaya main bareng benar-benar tersambung
-- [ ] Chat lobby, mode beregu, ubah pengaturan, reconnect mid-match di Android
+- [x] Chat lobby, mode beregu, ubah pengaturan, reconnect mid-match di Android
 - [ ] **Diuji di HP sungguhan** — belum pernah; tidak ada emulator di sini
 - [ ] Keystore (**dibuat pemilik, tidak pernah masuk repo publik**) + Play Console
 

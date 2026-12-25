@@ -33,6 +33,7 @@ import { BoardModal } from './BoardModal';
 import { ConfirmDialog } from './ConfirmDialog';
 import { LevelBar } from './LevelBar';
 import { PingBadge } from './PingBadge';
+import { PresenceTag } from './PresenceTag';
 import { SoundControls } from './SoundControls';
 import { TargetIndicator } from './TargetIndicator';
 import { readMuted, writeMuted } from '@/lib/mute';
@@ -585,14 +586,14 @@ export function MatchView({
                         {AVATAR_GLYPH[player.avatar]}
                       </span>
                       <span className="teamBar__memberName">{player.nickname}</span>
-                      {!player.connected && <span className="tagGone">{t('afkShort')}</span>}
+                      <PresenceTag presence={player.presence} />
                       {/* Ping hilang saat kartu regu dan daftar pemain digabung
                           jadi satu blok — ikut terbuang bersama baris lamanya.
                           Aturannya sama persis dengan mode ffa di bawah: bot
                           tidak punya jaringan untuk diukur, dan pemain yang
-                          putus sudah memakai lencana AFK di sebelahnya, jadi
+                          putus sudah memakai lencananya sendiri di sebelahnya, jadi
                           angka ping terakhirnya cuma kebohongan yang basi. */}
-                      {player.bot === null && player.connected && (
+                      {player.bot === null && (player.presence ?? 'ok') === 'ok' && (
                         <PingBadge
                           latencyMs={player.latencyMs}
                           connected={player.connected}
@@ -641,10 +642,10 @@ export function MatchView({
                 {/* Pemain yang koneksinya putus tetap menempati kursinya selama
                     masa tenggang. Tanpa penanda ini, yang lain cuma melihat skor
                     yang berhenti bergerak dan tidak tahu kenapa. */}
-                {!entry.connected && <span className="tagGone">{t('afkShort')}</span>}
+                <PresenceTag presence={entry.presence} />
                 {/* Bot tidak punya jaringan untuk diukur, jadi ia tidak pernah
                     membawa lencana ini. */}
-                {entry.bot === null && entry.connected && (
+                {entry.bot === null && (entry.presence ?? 'ok') === 'ok' && (
                   <PingBadge
                     latencyMs={entry.latencyMs}
                     connected={entry.connected}

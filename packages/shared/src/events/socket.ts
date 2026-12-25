@@ -1,5 +1,6 @@
 import type { ReactionId } from '../constants/game';
 import type { BotDifficulty } from '../engine/bot';
+import type { Presence } from '../engine/presence';
 import type {
   AvatarId,
   Cell,
@@ -121,6 +122,10 @@ export interface ReadyPayload {
   readonly ready: boolean;
 }
 
+export interface AwayPayload {
+  readonly away: boolean;
+}
+
 export interface ClickPayload {
   readonly pixelId: string;
   /** Waktu client saat tap; hanya untuk telemetri, TIDAK dipercaya untuk skor. */
@@ -178,6 +183,10 @@ export interface ChatMessage {
 
 export interface ChatSendPayload {
   readonly text: string;
+}
+
+export interface ReportChatPayload {
+  readonly messageId: string;
 }
 
 export interface ReactPayload {
@@ -317,6 +326,14 @@ export interface ScoreboardEntry {
   /** Lihat `Player.latencyMs`. */
   readonly latencyMs: number | null;
   /**
+   * Lag, AFK, putus, atau sudah keluar; `ok` untuk selain itu dan untuk bot.
+   *
+   * Disimpulkan SERVER. Client hanya melihat skor yang berhenti bergerak, dan
+   * dua client yang menyimpulkan sendiri bisa memberi tahu dua hal yang berbeda
+   * tentang orang yang sama.
+   */
+  readonly presence: Presence;
+  /**
    * Berapa ms ketukan pemain ini ditahan server demi penyetaraan ping; 0 kalau
    * dia memang yang paling lambat di room. Lihat `engine/fairness`.
    *
@@ -454,6 +471,11 @@ export interface ClientToServerEvents {
    */
   'chat:send': (payload: ChatSendPayload, ack: (result: Ack<null>) => void) => void;
   /**
+   * Laporkan pesan orang lain. Yang dikirim hanya id-nya: isinya diambil server
+   * dari catatannya sendiri, jadi laporan tidak bisa mengarang kata-kata orang.
+   */
+  'chat:report': (payload: ReportChatPayload, ack: (result: Ack<null>) => void) => void;
+  /**
    * Isi satu kursi kosong dengan lawan buatan. Host saja, dan hanya di lobby.
    *
    * Ada supaya kurang pemain tidak berarti tidak bisa main. Bot menempati kursi
@@ -484,6 +506,8 @@ export interface ClientToServerEvents {
    */
   'room:setTeam': (payload: SetTeamPayload, ack: (result: Ack<RoomState>) => void) => void;
   'player:ready': (payload: ReadyPayload) => void;
+  /** Aplikasi ditinggal atau dibuka lagi. Cuma untuk ditampilkan ke lawan. */
+  'player:away': (payload: AwayPayload) => void;
   'game:start': (ack: (result: Ack<null>) => void) => void;
   'game:click': (payload: ClickPayload) => void;
 }

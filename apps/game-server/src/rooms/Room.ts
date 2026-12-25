@@ -41,6 +41,14 @@ export interface RoomPlayer {
   connected: boolean;
   /** Latensi bolak-balik hasil pengukuran server; `null` sebelum sampel pertama. */
   latencyMs: number | null;
+  /** Sampel ping terakhir sebelum diratakan; yang ini menangkap sendatan sesaat. */
+  lastRttMs: number | null;
+  /** Kapan ping tertua yang belum dijawab dikirim; `null` kalau semuanya terjawab. */
+  silentSince: number | null;
+  /** Aplikasinya sedang ditinggal, menurut HP-nya sendiri. */
+  away: boolean;
+  /** Kapan terakhir kembali dari putus atau ditinggal. Hitungan AFK mulai lagi dari sini. */
+  backAt: number;
   /**
    * Tingkat kesulitan kalau kursi ini diisi bot; `null` untuk manusia.
    *
@@ -71,6 +79,13 @@ export interface RoomPlayer {
    */
   team: TeamId;
 }
+
+const freshSignal = () => ({
+  lastRttMs: null,
+  silentSince: null,
+  away: false,
+  backAt: Date.now(),
+});
 
 /**
  * Satu room: daftar pemain, pengaturan, dan status lobby.
@@ -110,6 +125,7 @@ export class Room {
       isReady: false,
       connected: true,
       latencyMs: null,
+      ...freshSignal(),
       bot: null,
       userId: hostUserId,
       team: 'a',
@@ -216,6 +232,12 @@ export class Room {
     if (!player) return false;
 
     player.connected = connected;
+    player.lastRttMs = null;
+    player.silentSince = null;
+    if (connected) {
+      player.away = false;
+      player.backAt = Date.now();
+    }
     if (!connected) {
       // Pemain yang putus tidak bisa membatalkan kesiapannya sendiri. Dibiarkan
       // "siap", match yang belum mulai bisa berjalan tanpa dia hadir.
@@ -242,6 +264,28 @@ export class Room {
     const player = this.players.get(playerId);
     if (!player) return;
     player.latencyMs = smoothLatency(player.latencyMs, sampleMs);
+    player.lastRttMs = sampleMs;
+  }
+
+  /** Ping dikirim. Yang dicatat yang TERTUA: ping susulan tidak mengulang hitungannya. */
+  pingSent(playerId: string, at: number): void {
+    const player = this.players.get(playerId);
+    if (player) player.silentSince ??= at;
+  }
+
+  /** Ada jawaban, setelat apa pun: pemainnya terdengar lagi. */
+  heard(playerId: string): void {
+    const player = this.players.get(playerId);
+    if (player) player.silentSince = null;
+  }
+
+  /** `true` kalau keadaannya memang berubah dan perlu disiarkan. */
+  setAway(playerId: string, away: boolean): boolean {
+    const player = this.players.get(playerId);
+    if (!player || player.away === away) return false;
+    player.away = away;
+    if (!away) player.backAt = Date.now();
+    return true;
   }
 
   /**
@@ -253,7 +297,9 @@ export class Room {
    */
   clearLatency(playerId: string): void {
     const player = this.players.get(playerId);
-    if (player) player.latencyMs = null;
+    if (!player) return;
+    player.latencyMs = null;
+    player.lastRttMs = null;
   }
 
   hasNickname(nickname: string): boolean {
@@ -274,6 +320,7 @@ export class Room {
       isReady: false,
       connected: true,
       latencyMs: null,
+      ...freshSignal(),
       bot: null,
       userId,
       // Diseimbangkan saat masuk, bukan saat mode beregu dinyalakan. Lihat
@@ -315,6 +362,7 @@ export class Room {
       isReady: true,
       connected: true,
       latencyMs: null,
+      ...freshSignal(),
       bot: difficulty,
       userId: null,
       // Lewat jalur penyeimbang yang SAMA dengan manusia. Bot yang punya aturan
@@ -462,6 +510,10 @@ export class Room {
     }
   }
 
+  chatMessage(id: string): ChatMessage | undefined {
+    return this.chatLog.find((message) => message.id === id);
+  }
+
   recentChat(): readonly ChatMessage[] {
     return [...this.chatLog];
   }
@@ -477,6 +529,7 @@ export class Room {
       combo: scores.get(player.id)?.combo ?? 0,
       connected: player.connected,
       latencyMs: player.latencyMs,
+      away: player.away,
       bot: player.bot,
       // `null` di mode ffa: regunya memang tersimpan terus di server, tapi
       // mengirimkannya ke client saat mode-nya bukan beregu akan membuat UI

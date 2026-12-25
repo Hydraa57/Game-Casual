@@ -30,6 +30,8 @@ data class Pemain(
     val isReady: Boolean = false,
     val connected: Boolean = true,
     val latencyMs: Double? = null,
+    /** Aplikasinya sedang ditinggal. */
+    val away: Boolean = false,
     val bot: String? = null,
     val team: String? = null,
 )
@@ -45,7 +47,10 @@ data class KeadaanRoom(
     val quickMatch: Boolean = false,
 )
 
-@Serializable data class Masuk(val roomCode: String, val playerId: String, val roomState: KeadaanRoom, val sessionKey: String)
+@Serializable data class PesanChat(val id: String, val playerId: String, val nickname: String, val avatar: String, val text: String)
+
+@Serializable
+data class Masuk(val roomCode: String, val playerId: String, val roomState: KeadaanRoom, val sessionKey: String, val chat: List<PesanChat> = emptyList())
 
 /** Reaksi sesudah match; daftarnya tetap, sama dengan `REACTION_IDS` di server. */
 val REAKSI: Map<String, String> = linkedMapOf("haha" to "😂", "jempol" to "👍", "api" to "🔥", "kaget" to "😱", "nangis" to "😭")
@@ -89,6 +94,9 @@ data class BarisSkor(
     val knockouts: Int = 0,
     val eliminated: Boolean = false,
     val connected: Boolean = true,
+    val latencyMs: Double? = null,
+    /** `ok`, `lag`, `afk`, `offline`, atau `left`; server lama tidak mengirimnya. */
+    val presence: String = "ok",
     val bot: String? = null,
     val team: String? = null,
 )

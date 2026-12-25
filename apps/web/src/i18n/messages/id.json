@@ -158,7 +158,12 @@
     "muteOn": "Bunyi: nyala",
     "muteOff": "Bunyi: mati",
     "down": "KO",
-    "afkShort": "AFK",
+    "presence": {
+      "lag": "LAG",
+      "afk": "AFK",
+      "offline": "PUTUS",
+      "left": "KELUAR"
+    },
     "knockedOut": "NYAWA HABIS",
     "knockedOutHint": "Hidup lagi dengan nyawa penuh sebentar lagi.",
     "eliminated": "TERELIMINASI",
@@ -353,7 +358,8 @@
     "androidTitle": "Aplikasi Android",
     "androidSolo": "Klasik, Harian, Kilat, dan Duel bisa dimainkan tanpa internet, dan tanpa akun skormu tidak dikirim ke mana pun.",
     "androidStorage": "Kemajuanmu (rekor, statistik, misi, pencapaian, dan setelan) disimpan di HP-mu dan tidak dikirim ke server kami. Kalau cadangan Android menyala, Google ikut menyimpan salinannya di akun Google-mu sendiri, termasuk kunci masuk akun Pixel Matrix, supaya semuanya bisa pindah ke HP baru.",
-    "androidBareng": "Kalau kamu memilih main bareng atau cari lawan, nama, karakter, dan ketukanmu dikirim ke server main bareng supaya lawanmu, yang bisa saja orang tak dikenal, melihatmu di lobby dan di papan skor. Dengan orang yang dipertemukan secara acak tidak ada chat, hanya lima emoji di layar hasil.",
+    "androidBareng": "Kalau kamu memilih main bareng atau cari lawan, nama, karakter, dan ketukanmu dikirim ke server main bareng supaya lawanmu, yang bisa saja orang tak dikenal, melihatmu di lobby dan di papan skor. Lawanmu juga bisa melihat ping-mu dan apakah kamu sedang lag, AFK, atau putus. Dengan orang yang dipertemukan secara acak tidak ada chat, hanya lima emoji di layar hasil.",
+    "androidChat": "Pesan yang kamu tulis di lobby hanya dikirim ke orang yang ada di room itu. Server menyimpannya di memori selama room-nya masih ada, lalu hilang. Kalau ada yang melaporkan sebuah pesan, isi pesannya, nama pengirimnya, dan akun yang terlibat (kalau ada) disimpan paling lama 90 hari untuk diperiksa. Pesan orang lain bisa kamu bisukan atau laporkan dengan mengetuknya.",
     "androidPermissions": "Aplikasi memakai izin internet dan status jaringan untuk main bareng, papan peringkat, dan Google Play, serta VIBRATE untuk getar. Tidak ada izin untuk membaca lokasi, kontak, foto, atau berkasmu.",
     "adsTitle": "Kalau nanti ada iklan",
     "adsWhat": "Sekarang aplikasi ini tidak menampilkan iklan. Kalau nanti dipasang, iklannya berupa banner kecil dari Google AdMob. Untuk menampilkan iklan, mengukurnya, dan mencegah penipuan, Google mengumpulkan alamat IP (yang bisa menunjukkan perkiraan lokasimu), interaksi dengan aplikasi dan iklannya, data performa dan crash, serta ID iklan dan pengenal perangkat.",

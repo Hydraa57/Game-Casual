@@ -279,12 +279,66 @@ describe('papan peringkat', () => {
   });
 });
 
+/** Seperti yang dikirim server main bareng. */
+function signed(content: object) {
+  const body = JSON.stringify(content);
+  const signature = sign(null, Buffer.from(body), serverKeys.privateKey).toString('base64');
+  return { key: serverKeys.id, body, signature };
+}
+
+describe('laporan chat', () => {
+  const laporan = (extra: object = {}) => ({
+    message: randomUUID(),
+    nickname: 'Naya',
+    text: 'pesan yang tidak sopan',
+    sentAt: Date.now(),
+    author: null,
+    reporter: null,
+    reportedAt: NOW,
+    ...extra,
+  });
+  const isi = async () =>
+    (await pg.query<Record<string, unknown>>('select * from game.chat_reports')).rows;
+
+  it('tersimpan sekali per pesan, dengan akunnya kalau ada', async () => {
+    await pg.exec('truncate game.chat_reports');
+    const [a, b] = [await player('Budi'), await player('Ani')];
+    const satu = laporan({ author: a.id, reporter: b.id });
+    for (const _ of [1, 2]) {
+      expect((await call('POST', 'chat-report', { body: signed(satu) })).status).toBe(200);
+    }
+    expect((await call('POST', 'chat-report', { body: signed(laporan()) })).status).toBe(200);
+    const rows = await isi();
+    expect(rows).toHaveLength(2);
+    expect(rows.find((row) => row.message_id === satu.message)).toMatchObject({
+      author_id: a.id,
+      reporter_id: b.id,
+      reports: 2,
+      message: 'pesan yang tidak sopan',
+    });
+
+    // Akunnya dihapus: laporannya tinggal, tautannya hilang.
+    expect((await call('POST', 'delete', { token: a.token })).status).toBe(200);
+    expect((await isi()).find((row) => row.message_id === satu.message)!.author_id).toBeNull();
+  });
+
+  it('pemain tidak bisa mengirimnya sendiri, dan yang lewat 90 hari dibuang', async () => {
+    await pg.exec('truncate game.chat_reports');
+    const asli = signed(laporan());
+    const palsu = { ...asli, body: asli.body.replace('Naya', 'Raka') };
+    expect((await call('POST', 'chat-report', { body: palsu })).status).toBe(401);
+    expect(
+      (await call('POST', 'chat-report', { body: signed(laporan({ reportedAt: 0 })) })).status,
+    ).toBe(400);
+    const lama = laporan({ sentAt: Date.now() - 91 * 86_400_000 });
+    await call('POST', 'chat-report', { body: signed(lama) });
+    expect(await isi()).toHaveLength(0);
+  });
+});
+
 describe('menang online', () => {
-  function report(result: { winners: string[]; players: string[] }, endedAt = NOW) {
-    const body = JSON.stringify({ match: randomUUID(), endedAt, ...result });
-    const signature = sign(null, Buffer.from(body), serverKeys.privateKey).toString('base64');
-    return { key: serverKeys.id, body, signature };
-  }
+  const report = (result: { winners: string[]; players: string[] }, endedAt = NOW) =>
+    signed({ match: randomUUID(), endedAt, ...result });
 
   it('kemenangan dari server tercatat, dan laporan yang sama tidak dihitung dua kali', async () => {
     const [a, b] = [await player('Budi'), await player('Ani')];

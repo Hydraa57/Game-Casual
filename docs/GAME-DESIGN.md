@@ -258,6 +258,19 @@ Angkanya **ditampilkan, bukan disembunyikan** — lencana ping pemain yang sedan
 
 **Yang tidak dipilih:** mengurutkan rebutan menurut cap waktu dari client. Itu tidak memperlambat siapa pun dan lebih adil di atas kertas, tapi cap waktunya berasal dari mesin pemain — siapa pun yang mau curang tinggal mengaku menekan lebih awal dan memenangkan setiap rebutan. Di room yang kodenya bisa dibagikan ke siapa saja, itu bukan risiko teoretis.
 
+### Kabar tiap pemain (lag, AFK, putus)
+
+Diminta pemain sesudah main bareng teman: lawan yang diam tidak ketahuan sedang lag, ditinggal, atau sudah mati. Yang memutuskan server (`engine/presence.ts`), supaya semua layar menampilkan hal yang sama.
+
+| Kabar | Kapan |
+|---|---|
+| LAG | Ping di atas 400 ms, atau ping yang dikirim belum dibalas 1,2 detik |
+| PUTUS | Soketnya tutup, atau 6 detik tidak ada kabar apa pun |
+| AFK | Aplikasinya ditinggal, atau 12 detik tidak mengetuk |
+| KELUAR | Meninggalkan match |
+
+KO dan mati dihitung dari nyawa, jadi tidak ikut di sini. Waktu beku tidak dihitung sebagai diam. HP yang sinyalnya sendiri tersendat diberi tahu di layarnya, supaya tidak mengira lawannya yang bermasalah.
+
 ### Avatar & umpan balik "siapa yang merebut"
 
 Ditambahkan setelah playtest pertama di HP. Keluhannya: papannya terasa seperti main sendiri-sendiri, karena tidak ada tanda apa pun bahwa pixel yang hilang itu direbut orang lain.

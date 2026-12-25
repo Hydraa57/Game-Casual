@@ -27,13 +27,14 @@ MODE MAIN
 • Kilat 60: enam puluh detik, tanpa nyawa, kejar skor
 • Duel 1 HP: dua orang, dua papan, satu layar
 • Cari lawan: langsung dipertemukan sama pemain lain yang sedang online, dan lawan bot kalau lagi sepi
-• Main bareng: buat room buat 2 sampai 8 teman, bisa beregu, bisa ditambah bot
+• Main bareng: buat room buat 2 sampai 8 teman, ngobrol dulu di lobby, bisa beregu, bisa ditambah bot
 
 REBUT NOMOR 1
 • Papan peringkat Klasik dan Kilat, mingguan dan sepanjang masa
 • Papan Harian yang mulai dari nol tiap hari
 • Peringkat menang online lawan pemain sungguhan
 • Skor dihitung ulang di server, jadi yang curang tidak masuk
+• Ping tiap pemain kelihatan, lengkap dengan tanda lag, AFK, atau putus
 
 YANG BISA KAMU KUMPULKAN
 • 5 bentuk pixel: Permen, Retro, Kristal, Kelereng, Neon
@@ -55,5 +56,5 @@ Gratis. Akun cuma perlu kalau mau masuk papan peringkat: cukup nama, tanpa email
 ## Yang baru di versi ini (maks 500)
 
 ```
-Papan peringkat! Buat akun cukup pakai nama, lalu rebut nomor 1 di Klasik, Harian, Kilat, dan online. Tombol Cari lawan mempertemukanmu sama pemain lain yang sedang online, dan bot kalau lagi sepi. Habis match, kirim emoji ke lawanmu.
+Ngobrol dulu di lobby sebelum match mulai. Selama main bareng, ping tiap pemain sekarang kelihatan, dan ada tanda kalau dia lagi lag, AFK, putus, atau sudah mati.
 ```

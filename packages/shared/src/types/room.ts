@@ -73,6 +73,8 @@ export interface Player {
    * hal yang paling masuk akal untuk dibohongi.
    */
   readonly latencyMs: number | null;
+  /** Aplikasinya sedang ditinggal (layar mati, pindah aplikasi). */
+  readonly away: boolean;
   /**
    * Tingkat kesulitan kalau kursi ini diisi bot; `null` untuk manusia.
    *

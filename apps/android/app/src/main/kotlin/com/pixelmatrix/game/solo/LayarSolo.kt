@@ -367,11 +367,11 @@ fun AngkaSkor(skor: Int, ukuran: Int, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Nyawa(jumlah: Int, ukuran: Dp, modifier: Modifier = Modifier) {
+fun Nyawa(jumlah: Int, ukuran: Dp, modifier: Modifier = Modifier, dari: Int = Rules.SOLO_STARTING_LIVES) {
     val keterangan = pluralStringResource(R.plurals.nyawa_keterangan, jumlah, jumlah)
     val mati = LocalTema.current.permukaanTinggi
     Row(modifier.semantics { contentDescription = keterangan }, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        for (i in 0 until maxOf(Rules.SOLO_STARTING_LIVES, jumlah)) {
+        for (i in 0 until maxOf(dari, jumlah)) {
             val skala by animateFloatAsState(if (i < jumlah) 1f else 0.82f, label = "hati")
             IkonPixel(Ikon.HATI, if (i < jumlah) Color(0xFFFF5C7A) else mati, ukuran, Modifier.scale(skala))
         }

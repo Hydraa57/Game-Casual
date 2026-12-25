@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -71,6 +72,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.delay
 import kotlin.math.exp
 import com.pixelmatrix.game.R
@@ -108,6 +110,7 @@ import com.pixelmatrix.game.suara.Suasana
 import com.pixelmatrix.game.tema.LocalTema
 import com.pixelmatrix.game.tema.badan
 import com.pixelmatrix.game.tema.judul
+import com.pixelmatrix.game.tema.peringatan
 import kotlin.math.ceil
 import kotlin.math.roundToInt
 
@@ -122,6 +125,7 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun:
         RuangOnline(alat, SoketIo(BuildConfig.SERVER, { h.post(it) }, { ms, f -> h.postDelayed(f, ms) }))
     }
     var yakinKeluar by remember { mutableStateOf(false) }
+    var pesanDipilih by remember { mutableStateOf<PesanChat?>(null) }
     DisposableEffect(ruang) {
         ruang.buka()
         onDispose { ruang.tutup() }
@@ -129,6 +133,10 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun:
     LifecycleResumeEffect(ruang) {
         ruang.dibukaLagi()
         onPauseOrDispose { }
+    }
+    LifecycleStartEffect(ruang) {
+        ruang.ditinggal(false)
+        onStopOrDispose { ruang.ditinggal(true) }
     }
     LaunchedEffect(Unit) { if (ruang.match == null) alat.suara.suasana(Suasana.MENU) }
 
@@ -140,7 +148,7 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun:
             else -> onKeluar()
         }
     }
-    BackHandler { if (yakinKeluar) yakinKeluar = false else mundur() }
+    BackHandler { if (yakinKeluar) yakinKeluar = false else if (pesanDipilih != null) pesanDipilih = null else mundur() }
 
     Box(Modifier.fillMaxSize()) {
         val room = ruang.room
@@ -148,7 +156,7 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun:
         when {
             room != null && match != null -> LayarMatch(ruang, match) { yakinKeluar = true }
             room != null && room.quickMatch -> Perkenalan(ruang, room)
-            room != null -> Lobby(ruang, room) { yakinKeluar = true }
+            room != null -> Lobby(ruang, room, { pesanDipilih = it }) { yakinKeluar = true }
             // Selama belum tersambung, tidak ada formulir sama sekali: mengisi
             // nama dan kode lalu tahu servernya belum siap itu mengesalkan.
             ruang.sambungan != Sambungan.TERSAMBUNG -> Gerbang(ruang, onKeluar, onMainLain)
@@ -167,6 +175,7 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun:
                 }
             }
         }
+        Lapisan(pesanDipilih != null && room != null && match == null && !yakinKeluar) { pesanDipilih?.let { KartuPesan(ruang, it) { pesanDipilih = null } } }
         Lapisan(ruang.antrean != null && room == null) { ruang.antrean?.let { KartuCari(ruang, it) } }
         Lapisan(yakinKeluar) {
             Kartu(Modifier.fillMaxWidth(), PaddingValues(20.dp)) {
@@ -531,7 +540,7 @@ private fun bagikanRoom(konteks: Context, kode: String) {
 }
 
 @Composable
-private fun Lobby(ruang: RuangOnline, room: KeadaanRoom, onKeluar: () -> Unit) {
+private fun Lobby(ruang: RuangOnline, room: KeadaanRoom, onPesan: (PesanChat) -> Unit, onKeluar: () -> Unit) {
     val konteks = LocalContext.current
     val t = LocalTema.current
     val s = room.settings
@@ -542,11 +551,11 @@ private fun Lobby(ruang: RuangOnline, room: KeadaanRoom, onKeluar: () -> Unit) {
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Teks(stringResource(R.string.kode_room), badan(14.sp, true), warna = t.teksRedup)
                 Row(
-                    Modifier.semantics(mergeDescendants = true) { contentDescription = room.roomCode.toList().joinToString(" ") },
+                    Modifier.widthIn(max = 288.dp).fillMaxWidth().semantics(mergeDescendants = true) { contentDescription = room.roomCode.toList().joinToString(" ") },
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     for (c in room.roomCode) {
-                        Box(Modifier.width(43.dp).height(54.dp).clip(RoundedCornerShape(12.dp)).background(t.aksen), contentAlignment = Alignment.Center) {
+                        Box(Modifier.weight(1f).height(54.dp).clip(RoundedCornerShape(12.dp)).background(t.aksen), contentAlignment = Alignment.Center) {
                             Teks("$c", judul(30.sp, FontWeight.Bold), warna = t.aksenTeks)
                         }
                     }
@@ -593,6 +602,9 @@ private fun Lobby(ruang: RuangOnline, room: KeadaanRoom, onKeluar: () -> Unit) {
             if (siap) Teks(stringResource(R.string.tunggu_host), badan(14.sp, true), Modifier.fillMaxWidth(), warna = t.teksRedup, rata = TextAlign.Center)
         }
 
+        JudulBagian(stringResource(R.string.chat_judul))
+        KartuObrolan(ruang, room, onPesan)
+
         JudulBagian(stringResource(R.string.aturan_match))
         Kartu(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -617,13 +629,25 @@ private fun BarisPemain(ruang: RuangOnline, room: KeadaanRoom, p: Pemain, sempit
         Teks(avatar(p.avatar), badan(if (sempit) 20.sp else 27.sp))
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Teks(p.nickname, judul(if (sempit) 15.sp else 18.sp), baris = 1)
-            val ket = when {
-                p.bot != null -> stringResource(R.string.bot_angka, stringResource(namaBot(p.bot)))
-                !p.connected -> stringResource(R.string.terputus)
-                p.id == room.hostId -> stringResource(R.string.host) + (p.latencyMs?.let { " · ${it.roundToInt()} ms" } ?: "")
-                else -> p.latencyMs?.let { "${it.roundToInt()} ms" }
+            val ms = p.latencyMs?.roundToInt()
+            val kabar = when {
+                p.bot != null -> null
+                !p.connected -> Kabar.PUTUS
+                p.away -> Kabar.AFK
+                else -> null
             }
-            if (ket != null) Teks(ket, badan(13.sp, true), warna = t.teksRedup)
+            val ket = listOfNotNull(
+                p.bot?.let { stringResource(R.string.bot_angka, stringResource(namaBot(it))) },
+                if (p.id == room.hostId) stringResource(R.string.host) else null,
+                if (p.bot == null && kabar == null && ms != null) "$ms ms" else null,
+            ).joinToString(" · ")
+            val ucapan = ruang.gelembung[p.id]
+            LaunchedEffect(ucapan?.id) { if (ucapan != null) { delay(LAMA_UCAPAN_MS); ruang.gelembung.remove(p.id) } }
+            if (ucapan != null && p.id !in ruang.bisu) Teks("“${ucapan.text}”", badan(13.sp, true), baris = 1)
+            else Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (kabar != null) LencanaKabar(kabar) else if (p.bot == null) BatangSinyal(ms)
+                if (ket.isNotEmpty()) Teks(ket, badan(13.sp, true), warna = t.teksRedup, baris = 1)
+            }
         }
         if (p.bot != null && ruang.isHost) {
             TombolIkon(Ikon.SILANG, stringResource(R.string.keluarkan_bot), { ruang.buangBot(p.id) }, ukuran = 40.dp)
@@ -632,6 +656,8 @@ private fun BarisPemain(ruang: RuangOnline, room: KeadaanRoom, p: Pemain, sempit
         }
     }
 }
+
+private const val LAMA_UCAPAN_MS = 6_000L
 
 private fun namaBot(tingkat: String): Int = when (tingkat) {
     "easy" -> R.string.bot_santai
@@ -680,9 +706,13 @@ private fun LayarMatch(ruang: RuangOnline, m: KeadaanMatch, onKeluar: () -> Unit
                         if (m.suddenDeath) stringResource(R.string.sudden_death) else "%d:%02d".format(detik / 60, detik % 60),
                         judul(if (m.suddenDeath) 22.sp else 28.sp, FontWeight.Bold), warna = if (detik <= 15) Color(0xFFFF6B75) else t.teks,
                     )
-                    Teks(stringResource(R.string.level_target, hud.level, m.target), badan(13.sp, true), warna = t.teksRedup)
+                    if (ruang.tersendat) Teks(stringResource(R.string.sinyalmu_tersendat), badan(13.sp, true), warna = t.peringatan, baris = 1)
+                    else Teks(stringResource(R.string.level_target, hud.level, m.target), badan(13.sp, true), warna = t.teksRedup)
                 }
-                Nyawa(hud.nyawa ?: 0, 14.dp)
+                val nyawa = hud.nyawa ?: 0
+                // Kolam nyawa tim bisa sampai belasan; sederet hati sepanjang itu mendesak waktunya.
+                if (nyawa <= 5) Nyawa(nyawa, 14.dp)
+                else Row(verticalAlignment = Alignment.CenterVertically) { Nyawa(1, 14.dp, dari = 1); Teks("$nyawa", judul(18.sp), Modifier.padding(start = 5.dp)) }
             }
             PapanSkor(ruang, m, Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(vertical = 8.dp))
             Column(
@@ -736,6 +766,7 @@ private fun PapanSkor(ruang: RuangOnline, m: KeadaanMatch, modifier: Modifier) {
                 for (x in m.tim) {
                     val biru = x.team == "a"
                     BarisBalap("", stringResource(if (biru) R.string.tim_biru else R.string.tim_merah), x.score, x.score / x.targetScore.coerceAtLeast(1).toFloat(), if (biru) BIRU else MERAH, true, x.eliminated)
+                    DeretSinyal(ruang, m.papanSkor.filter { it.team == x.team })
                 }
             } else {
                 // Empat teratas, dan baris sendiri selalu ikut walau di bawah itu.
@@ -743,22 +774,50 @@ private fun PapanSkor(ruang: RuangOnline, m: KeadaanMatch, modifier: Modifier) {
                 val aku = m.papanSkor.find { it.playerId == ruang.saya }
                 val tampil = if (aku == null || aku in atas) atas else atas.take(3) + aku
                 for (p in tampil) {
-                    BarisBalap(avatar(p.avatar), p.nickname, p.score, p.score / m.target.coerceAtLeast(1).toFloat(), if (p.playerId == ruang.saya) t.aksen else t.kedua, p.playerId == ruang.saya, p.eliminated || !p.connected)
+                    BarisBalap(
+                        avatar(p.avatar), p.nickname, p.score, p.score / m.target.coerceAtLeast(1).toFloat(),
+                        if (p.playerId == ruang.saya) t.aksen else t.kedua, p.playerId == ruang.saya, p.kabar()?.redup == true,
+                    ) { Sinyal(p, Modifier.width(62.dp), paksa = paksaan(ruang, p)) }
                 }
+                DeretSinyal(ruang, m.papanSkor - tampil.toSet())
+            }
+        }
+    }
+}
+
+/** Papan skor yang kita pegang sudah basi saat sinyal kita sendiri yang tersendat. */
+private fun paksaan(ruang: RuangOnline, p: BarisSkor): Kabar? =
+    if (ruang.tersendat && p.playerId == ruang.saya && p.kabar()?.redup != true) Kabar.LAG else null
+
+/**
+ * Pemain yang tidak punya baris sendiri: karakter dan sinyalnya saja.
+ *
+ * Urutannya tetap, tidak ikut skor. Lencana yang bertukar tempat tiap kali ada
+ * yang menyalip tidak bisa diikuti sambil mengetuk.
+ */
+@Composable
+private fun DeretSinyal(ruang: RuangOnline, pemain: List<BarisSkor>) {
+    if (pemain.isEmpty()) return
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        for (p in pemain.sortedBy { it.playerId }) {
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Teks(avatar(p.avatar), badan(14.sp), Modifier.padding(end = 4.dp).graphicsLayer { alpha = if (p.kabar()?.redup == true) 0.5f else 1f })
+                Sinyal(p, ringkas = pemain.size > 3, sempit = pemain.size > 3, paksa = paksaan(ruang, p))
             }
         }
     }
 }
 
 @Composable
-private fun BarisBalap(kiri: String, nama: String, skor: Int, maju: Float, warna: Color, tebal: Boolean, redup: Boolean) {
+private fun BarisBalap(kiri: String, nama: String, skor: Int, maju: Float, warna: Color, tebal: Boolean, redup: Boolean, sinyal: @Composable () -> Unit = {}) {
     val t = LocalTema.current
     val m by animateFloatAsState(maju.coerceIn(0f, 1f), label = "balap")
     val tinta = if (redup) t.teksRedup.copy(alpha = 0.6f) else if (tebal) t.teks else t.teksRedup
     Row(verticalAlignment = Alignment.CenterVertically) {
         if (kiri.isNotEmpty()) Teks(kiri, badan(15.sp), Modifier.width(26.dp))
-        Teks(nama, badan(14.sp, true), Modifier.width(84.dp), warna = tinta, baris = 1)
-        BilahPixel(m, 16, if (redup) t.permukaanTinggi else warna, Modifier.weight(1f), 9.dp)
+        Teks(nama, badan(14.sp, true), Modifier.width(80.dp), warna = tinta, baris = 1)
+        sinyal()
+        BilahPixel(m, if (LocalConfiguration.current.screenWidthDp < 380) 8 else 16, if (redup) t.permukaanTinggi else warna, Modifier.weight(1f), 9.dp)
         Teks("$skor", judul(16.sp), Modifier.width(52.dp), warna = tinta, rata = TextAlign.End)
     }
 }

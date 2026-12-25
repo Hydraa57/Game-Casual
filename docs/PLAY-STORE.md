@@ -115,9 +115,8 @@ Nickname dihitung sebagai "Name" karena pemain bisa mengetik nama aslinya.
 ### Content rating
 
 Kategori **Game**. Semua pertanyaan soal kekerasan, seks, judi, narkoba, dan
-bahasa kasar: tidak. Pemain bisa berinteraksi: **tidak**, karena aplikasi ini
-tidak punya chat atau cara lain untuk saling berkirim isi. Yang terlihat pemain
-lain hanya nickname, dan nickname kasar ditolak di layar main bareng.
+bahasa kasar: tidak. Pemain bisa berinteraksi: **ya** sejak 1.3.0 (chat lobby).
+Sampai 1.2.0 jawabannya tidak, karena yang terlihat pemain lain hanya nickname.
 
 ## Yang berubah di 1.2.0 (akun dan papan peringkat)
 
@@ -144,6 +143,25 @@ aplikasi berakun, dan tempat jawabannya:
 - Hapus akun dari luar aplikasi: halaman `/delete-account`.
 - Nama yang terlihat orang lain disaring saat dibuat, dan bisa dilaporkan dengan
   mengetuk barisnya di papan peringkat. Laporannya di tabel `game.name_reports`.
+
+## Yang berubah di 1.3.0 (chat lobby)
+
+Dikirim bersama AAB-nya. Teks dan halaman privasinya sudah harus tayang sebelum
+ditinjau.
+
+| Bagian | Jawaban |
+|---|---|
+| Content rating | Isi ulang: pemain bisa saling berkirim teks. Hanya di room yang dimasuki lewat kode, ada saringan kata, bisukan, dan laporkan |
+| Data safety → Messages → Other in-app messages | Dikumpulkan, opsional, App functionality. Tidak ephemeral: hidup selama room-nya ada, dan yang dilaporkan disimpan 90 hari |
+| Listing | Salin ulang dari `toko/listing-id.md` dan `listing-en.md` |
+
+Aturan konten buatan pengguna, dan tempat jawabannya:
+
+- Laporkan dan bisukan: ketuk pesan orang lain di lobby.
+- Laporannya di tabel `game.chat_reports`. Isinya dari catatan server, bukan
+  dari HP pelapornya, dan terhapus sendiri setelah 90 hari.
+- Orang asing dari "Cari lawan" tidak bisa saling berkirim teks; servernya yang
+  menolak, bukan cuma tombolnya yang tidak ada.
 
 ## Kalau iklan dan toko dinyalakan
 

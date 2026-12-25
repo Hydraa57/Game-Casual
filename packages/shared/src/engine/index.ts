@@ -12,6 +12,9 @@ export type { ClickResult } from './click';
 
 export { gridSizeFor, spawnCrowdFactor } from './crowd';
 
+export { presenceOf } from './presence';
+export type { Presence, PresenceSignals } from './presence';
+
 export {
   balancedTeamFor,
   canJoinTeam,

@@ -4,6 +4,8 @@ import {
   BOT_REACTION_DELAY_MS,
   CHAT_RATE_MAX,
   CHAT_RATE_WINDOW_MS,
+  CHAT_REPORT_MAX,
+  CHAT_REPORT_WINDOW_MS,
   PING_INTERVAL_MS,
   PING_TIMEOUT_MS,
   REACTION_IDS,
@@ -24,8 +26,10 @@ import { RateLimiter } from '../game/RateLimiter';
 import { fail, socketError, succeed } from './errors';
 import { identify } from './identity';
 import type { Matchmaker } from './matchmaking';
+import { reportChat } from '../persistence/accountApi';
 import {
   addBotSchema,
+  awaySchema,
   chatSchema,
   clickSchema,
   createRoomSchema,
@@ -36,6 +40,7 @@ import {
   setTeamSchema,
   reconnectSchema,
   removeBotSchema,
+  reportChatSchema,
   updateSettingsSchema,
 } from './schemas';
 
@@ -150,6 +155,7 @@ const evictions = new Map<string, NodeJS.Timeout>();
  */
 const chatLimiter = new RateLimiter(CHAT_RATE_MAX, CHAT_RATE_WINDOW_MS);
 const reactionLimiter = new RateLimiter(REACTION_RATE_MAX, REACTION_RATE_WINDOW_MS);
+const reportLimiter = new RateLimiter(CHAT_REPORT_MAX, CHAT_REPORT_WINDOW_MS);
 
 /**
  * Pasang handler yang tidak bisa menjatuhkan proses.
@@ -423,6 +429,33 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
     ack(succeed(null));
   });
 
+  on(socket, 'chat:report', (payload, ack) => {
+    const parsed = reportChatSchema.safeParse(payload);
+    const playerId = seatOf(socket);
+    const room = roomOfSocket(socket, rooms);
+    if (!parsed.success || playerId === undefined || !room) {
+      ack(fail('INVALID_PAYLOAD'));
+      return;
+    }
+    const message = room.chatMessage(parsed.data.messageId);
+    if (!message || message.playerId === playerId) {
+      ack(fail('INVALID_PAYLOAD'));
+      return;
+    }
+    if (!reportLimiter.allow(playerId, Date.now())) {
+      ack(fail('RATE_LIMITED'));
+      return;
+    }
+    void reportChat({
+      message: message.id,
+      nickname: message.nickname,
+      text: message.text,
+      sentAt: message.at,
+      author: room.get(message.playerId)?.userId ?? null,
+      reporter: room.get(playerId)?.userId ?? null,
+    }).then((stored) => ack(stored ? succeed(null) : fail('INVALID_PAYLOAD')));
+  });
+
   /**
    * Isi kursi kosong dengan lawan buatan.
    *
@@ -632,6 +665,18 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
     match.onClick(room, playerId, parsed.data.pixelId);
   });
 
+  on(socket, 'player:away', (payload) => {
+    const parsed = awaySchema.safeParse(payload);
+    const playerId = seatOf(socket);
+    const room = roomOfSocket(socket, rooms);
+    if (!parsed.success || !room || playerId === undefined) return;
+
+    // Selama match kabarnya ikut `game:tick`; hanya lobby yang perlu disiarkan.
+    if (room.setAway(playerId, parsed.data.away) && room.currentStatus !== 'playing') {
+      broadcastState(room);
+    }
+  });
+
   /**
    * Koneksi putus BUKAN berarti pemainnya keluar.
    *
@@ -736,7 +781,13 @@ function startPingLoop(
     // pengukuran untuk pemain itu berhenti untuk seterusnya — angkanya membeku
     // dan tidak pulih bahkan setelah koneksinya kembali normal.
     data.pingTimeout = setTimeout(() => settle(null), PING_TIMEOUT_MS);
-    socket.emit('net:ping', () => settle(Date.now() - sentAt));
+    room.pingSent(playerId, sentAt);
+    socket.emit('net:ping', () => {
+      // Jawaban yang telat tidak dipakai sebagai ukuran ping, tapi tetap berarti
+      // pemainnya terdengar lagi.
+      if (seatOf(socket) === playerId) rooms.roomOf(playerId)?.heard(playerId);
+      settle(Date.now() - sentAt);
+    });
   };
   data.pingTimer = setInterval(data.measurePing, PING_INTERVAL_MS);
 
@@ -772,6 +823,7 @@ function evict(playerId: string, { io, rooms, match, sessions }: HandlerDeps): v
   // pemain — itu kebocoran memori yang tumbuh selama prosesnya hidup.
   chatLimiter.forget(playerId);
   reactionLimiter.forget(playerId);
+  reportLimiter.forget(playerId);
 
   if (remaining) {
     io.to(remaining.code).emit('room:state', stateOf(remaining, match));
