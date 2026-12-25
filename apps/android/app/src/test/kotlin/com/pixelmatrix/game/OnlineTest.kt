@@ -27,6 +27,7 @@ import org.robolectric.annotation.GraphicsMode
 internal class Jalur {
     private val tugas = LinkedBlockingQueue<() -> Unit>()
     private val nanti = PriorityQueue<Pair<Long, () -> Unit>>(compareBy { it.first })
+    fun kerjakan(r: () -> Unit) = tugas.put(r)
     fun soket(server: String) = SoketIo(server, { r -> tugas.put { r.run() } }, { ms, f -> nanti.add(System.currentTimeMillis() + ms to f) })
 
     fun putar(detik: Double, tiap: () -> Unit = {}, sampai: () -> Boolean): Boolean {
@@ -268,5 +269,50 @@ class OnlineTest {
         assertEquals("Bimo", a.room!!.players.last().nickname)
         assertEquals(1, dipakai)
         a.tutup(); b.tutup()
+    }
+
+    /**
+     * Dua akun sungguhan dipertemukan acak di server yang sedang tayang, dan menangnya masuk papan:
+     *
+     *   ./gradlew :app:testDebugUnitTest --tests '*OnlineTest*tayang*' -Dpm.akun=ya -Dpm.server=https://pixelmatrix-game-server.onrender.com
+     */
+    @Test
+    fun `menang lawan pemain sungguhan di server yang tayang masuk papan peringkat`() {
+        assumeTrue("butuh -Dpm.akun dan -Dpm.server", server.isNotEmpty() && System.getProperty("pm.akun") != null)
+        val j = Jalur()
+        val app = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        val orang = List(2) { n ->
+            val akun = com.pixelmatrix.game.akun.Akun(java.io.File(app.cacheDir, "uji$n.json").apply { delete() }, BuildConfig.AKUN, { r -> j.kerjakan { r.run() } })
+            val nama = "uji_" + kotlin.random.Random.nextInt(100_000, 999_999)
+            akun.daftar(nama, "owl") { }
+            assertTrue("akun $n", j.putar(20.0) { akun.pemain != null })
+            Alat(app, akun) to RuangOnline(Alat(app, akun), j.soket(server)).also { it.buka() }
+        }
+        try {
+            val ruang = orang.map { it.second }
+            assertTrue("tersambung", j.putar(90.0) { ruang.all { it.sambungan == Sambungan.TERSAMBUNG } })
+            ruang.forEach { it.cariLawan("tamu", "fox") }
+            assertTrue("sekamar", j.putar(20.0) { ruang.all { it.room != null } })
+            assertEquals(ruang[0].room!!.roomCode, ruang[1].room!!.roomCode)
+            assertEquals("namanya dari akun, bukan dari HP", orang.map { it.first.akun.pemain!!.name }.toSet(), ruang[0].room!!.players.map { it.nickname }.toSet())
+            val jempol = listOf(Jempol(ruang[0], 420), Jempol(ruang[1], 900))
+            assertTrue("mulai sendiri", j.putar(15.0) { ruang.all { it.match != null } })
+            assertTrue("selesai", j.putar(200.0, { ruang.forEach { it.maju(8f) }; jempol.forEach(Jempol::tekan) }) { ruang.all { it.hasil != null } })
+            println("PING ${ruang.map { it.pingMs }} SELESAI ${ruang[0].hasil!!.durationMs / 1000} dtk, skor ${ruang[0].hasil!!.ranking.map { it.nickname to it.score }}")
+
+            val juara = ruang[0].hasil!!.ranking.first().nickname
+            var baris: com.pixelmatrix.game.akun.BarisPapan? = null
+            for (coba in 1..8) {
+                orang[0].first.akun.papan(com.pixelmatrix.game.data.Mode.ONLINE, false, 0) { b ->
+                    baris = (b as? com.pixelmatrix.game.akun.Balasan.Sukses)?.isi?.rows?.find { it.name == juara }
+                }
+                if (j.putar(3.0) { baris != null }) break
+            }
+            assertEquals("satu kemenangan tercatat", 1, baris?.score)
+        } finally {
+            orang.forEach { (a, r) -> r.tutup(); a.akun.hapus { } }
+            j.putar(15.0) { orang.all { it.first.akun.pemain == null } }
+        }
+        assertTrue("akun percobaannya terhapus", orang.all { it.first.akun.pemain == null })
     }
 }

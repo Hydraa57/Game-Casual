@@ -37,10 +37,9 @@ TAKE NUMBER ONE
 
 THINGS TO COLLECT
 • 5 pixel shapes: Candy, Retro, Crystal, Marble, Neon
-• Special skins: Donut, Batik, Planet, Royal
 • 6 color themes
 • New missions every day
-• 15 achievements
+• 17 achievements
 • Stats and a chart of your scores
 
 EASY TO LIVE WITH
@@ -50,11 +49,11 @@ EASY TO LIVE WITH
 • A setting to reduce motion on screen
 • English and Indonesian
 
-Free. You only need an account to join the leaderboards, and it takes just a name, no email or phone number. There are small ads on the home and result screens, and supporting the developer removes them. Special skins are looks only, so nobody can pay to win.
+Free. You only need an account to join the leaderboards, and it takes just a name, no email or phone number. Everything is earned by playing, so nobody can pay to win.
 ```
 
 ## What's new (max 500)
 
 ```
-Leaderboards! Create an account with just a name and go for number one in Classic, Daily, Blitz, and online. Find opponents matches you with whoever is online, or a bot when it's quiet. New skins: Donut, Batik, Planet, and Royal. There is also a small banner on the home and result screens, which supporting the developer removes.
+Leaderboards! Create an account with just a name and go for number one in Classic, Daily, Blitz, and online. Find opponents matches you with whoever is online, or a bot when it's quiet. After a match, send your opponent an emoji.
 ```

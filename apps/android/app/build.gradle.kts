@@ -90,6 +90,10 @@ android {
         }
     }
 
+    if (providers.gradleProperty("pmAdmobApp").get().isEmpty()) {
+        sourceSets.getByName("release").manifest.srcFile("src/tanpaIklan/AndroidManifest.xml")
+    }
+
     // Bahasa bisa diganti dari dalam aplikasi, jadi dua-duanya harus selalu ikut
     // terpasang. Bawaannya Play hanya mengirim bahasa yang dipakai HP.
     bundle {

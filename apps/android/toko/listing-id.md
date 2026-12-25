@@ -37,10 +37,9 @@ REBUT NOMOR 1
 
 YANG BISA KAMU KUMPULKAN
 • 5 bentuk pixel: Permen, Retro, Kristal, Kelereng, Neon
-• Skin spesial: Donat, Batik, Planet, Sultan
 • 6 tema warna
 • Misi baru tiap hari
-• 15 pencapaian
+• 17 pencapaian
 • Statistik dan grafik skormu
 
 NYAMAN DIMAINKAN
@@ -50,11 +49,11 @@ NYAMAN DIMAINKAN
 • Ada setelan untuk mengurangi gerakan di layar
 • Bahasa Indonesia dan Inggris
 
-Gratis. Akun cuma perlu kalau mau masuk papan peringkat: cukup nama, tanpa email dan nomor HP. Ada iklan kecil di beranda dan layar hasil, bisa dihilangkan dengan mendukung developer. Skin spesial cuma mengubah tampilan, jadi tidak bikin siapa pun lebih gampang menang.
+Gratis. Akun cuma perlu kalau mau masuk papan peringkat: cukup nama, tanpa email dan nomor HP. Semuanya didapat dengan bermain, jadi tidak ada yang lebih gampang menang karena bayar.
 ```
 
 ## Yang baru di versi ini (maks 500)
 
 ```
-Papan peringkat! Buat akun cukup pakai nama, lalu rebut nomor 1 di Klasik, Harian, Kilat, dan online. Tombol Cari lawan mempertemukanmu sama pemain lain yang sedang online, dan bot kalau lagi sepi. Skin baru: Donat, Batik, Planet, dan Sultan. Ada juga banner kecil di beranda dan layar hasil, bisa dihilangkan dengan mendukung developer.
+Papan peringkat! Buat akun cukup pakai nama, lalu rebut nomor 1 di Klasik, Harian, Kilat, dan online. Tombol Cari lawan mempertemukanmu sama pemain lain yang sedang online, dan bot kalau lagi sepi. Habis match, kirim emoji ke lawanmu.
 ```
