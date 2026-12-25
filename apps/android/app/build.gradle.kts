@@ -113,7 +113,7 @@ android {
                 it.maxHeapSize = "2g"
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
-                for (nama in listOf("pm.server", "pm.toko", "pm.tulis", "robolectric.dependency.repo.url", "robolectric.dependency.repo.id")) {
+                for (nama in listOf("pm.server", "pm.toko", "pm.tulis", "pm.akun", "robolectric.dependency.repo.url", "robolectric.dependency.repo.id")) {
                     providers.systemProperty(nama).orNull?.let { nilai -> it.systemProperty(nama, nilai) }
                 }
             }

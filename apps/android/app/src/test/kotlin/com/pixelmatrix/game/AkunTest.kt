@@ -38,6 +38,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -236,6 +237,45 @@ class AkunTest {
         assertEquals("nameTaken", (hasil as Balasan.Gagal).kode)
     }
 
+    /**
+     * Layanan akun yang sungguhan, dari daftar sampai hapus akun:
+     *
+     *   ./gradlew :app:testDebugUnitTest --tests '*AkunTest*sungguhan*' -Dpm.akun=ya
+     */
+    @Test fun `layanan sungguhan menerima ronde dari HP`() {
+        assumeTrue("butuh -Dpm.akun", System.getProperty("pm.akun") != null)
+        akun = Akun(File(map.root, "asli.json"), BuildConfig.AKUN, { tugas.put(it) })
+        alat = Alat(ApplicationProvider.getApplicationContext<Application>(), akun)
+        fun <T> balasan(minta: ((Balasan<T>) -> Unit) -> Unit): T {
+            var b: Balasan<T>? = null
+            minta { b = it }
+            val batas = System.currentTimeMillis() + 25_000
+            while (b == null && System.currentTimeMillis() < batas) tugas.poll(10, TimeUnit.MILLISECONDS)?.run()
+            return (b as? Balasan.Sukses<T> ?: error("$b")).isi
+        }
+        val nama = "uji_" + Random.nextInt(100_000, 999_999)
+        balasan { akun.daftar(nama, "owl", it) }
+        try {
+            for (mode in listOf(Mode.KLASIK, Mode.HARIAN, Mode.KILAT)) {
+                val s = SesiSolo(mode, alat)
+                main(s, 7, 0)
+                val batas = System.currentTimeMillis() + 25_000
+                while (akun.posisi !is Posisi.Dapat && System.currentTimeMillis() < batas) tugas.poll(10, TimeUnit.MILLISECONDS)?.run()
+                assertEquals("$mode", s.keadaan.score.score, (akun.posisi as? Posisi.Dapat)?.terbaik)
+                val papan = balasan { akun.papan(mode, false, com.pixelmatrix.game.data.hariIni(), it) }
+                assertEquals(nama, papan.rows.single { it.you }.name)
+                assertEquals(s.keadaan.score.score, papan.me?.score)
+            }
+            assertTrue(balasan { akun.pasangSandi("sementara-1", it) }.hasPassword)
+            akun.keluar()
+            assertNull(akun.kunci)
+            assertEquals("owl", balasan { akun.masuk(nama, "sementara-1", it) }.avatar)
+        } finally {
+            balasan { akun.hapus(it) }
+        }
+        assertNull(akun.pemain)
+    }
+
     // ------------------------------------------------------------ tampilan
 
     private fun isiPapan(jumlah: Int, saya: Int, online: Boolean = false): String {
@@ -273,6 +313,8 @@ class AkunTest {
     @Test fun akunBaru() = aturan.potret("akun-baru", alat, 900) { LayarAkun({}) }
     @Test @Config(qualifiers = HP_KECIL) fun akunBaruKecil() = aturan.potret("akun-baru-kecil", alat, 900) { LayarAkun({}) }
     @Test fun akunProfil() { jawab = server; daftar(); aturan.potret("akun-profil", alat, 900) { LayarAkun({}) } }
+
+    @Test @Config(qualifiers = HP_KECIL) fun berandaBerakun() { jawab = server; daftar(); aturan.potret("beranda-akun-kecil", alat, 900) { com.pixelmatrix.game.layar.LayarBeranda {} } }
 
     @Test fun hasilDenganPeringkat() {
         jawab = server

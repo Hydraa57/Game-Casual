@@ -152,11 +152,11 @@ private fun BarisPemain(nama: String?, xp: Int, rentetan: Int, modifier: Modifie
         Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 val angka = stringResource(R.string.pangkat_angka, pangkat)
-                Teks(if (nama != null) "$nama · $angka" else angka, judul(16.sp), baris = 1)
-                BilahPixel(
-                    Pangkat.terkumpul(xp) / Pangkat.butuh(pangkat).toFloat(), 18, Color(0xFF63C74D),
-                    Modifier.fillMaxWidth().padding(top = 5.dp), 9.dp,
-                )
+                Teks(nama ?: angka, judul(16.sp), baris = 1)
+                Row(Modifier.padding(top = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BilahPixel(Pangkat.terkumpul(xp) / Pangkat.butuh(pangkat).toFloat(), if (nama == null) 18 else 8, Color(0xFF63C74D), Modifier.weight(1f), 9.dp)
+                    if (nama != null) Teks(angka, badan(12.sp, true), Modifier.padding(start = 9.dp), warna = t.teksRedup, baris = 1)
+                }
             }
             if (rentetan > 0) {
                 Row(Modifier.padding(start = 18.dp), verticalAlignment = Alignment.CenterVertically) {
