@@ -39,7 +39,7 @@ REBUT NOMOR 1
 KIRIM EMOT KE LAWAN
 • Ngakak, ngeledek, nangis, sampai ngamuk, lengkap dengan gerak dan suaranya, di tengah match
 • Pilih empat emot andalanmu; sebagian gratis, sebagian terbuka lewat pangkat
-• Emot Wajah: ubah fotomu jadi muka pixel yang bisa ketawa dan ngeledek, dengan suara cowok atau cewek. Fotonya tidak pernah keluar dari HP-mu
+• Emot Wajah: ubah fotomu jadi muka pixel yang bisa ketawa dan ngeledek, dengan suara cowok atau cewek. Foto aslinya tetap di HP-mu, yang terkirim ke teman seroom cuma muka pixelnya
 • Berisik? Emot orang lain bisa dimatikan sekali ketuk
 
 YANG BISA KAMU KUMPULKAN

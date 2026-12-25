@@ -39,7 +39,7 @@ TAKE NUMBER ONE
 SEND EMOTES
 • Laugh, tease, cry, or rage in the middle of a match, with animation and sound
 • Equip your four favorites; some are free, some unlock as you rank up
-• Face Emotes: turn your photo into a pixel face that laughs and teases, with a male or female voice. The photo never leaves your phone
+• Face Emotes: turn your photo into a pixel face that laughs and teases, with a male or female voice. The original photo stays on your phone; only the pixel face is sent to friends in your room
 • Too noisy? Turn off other players' emotes with one tap
 
 THINGS TO COLLECT
