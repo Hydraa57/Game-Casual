@@ -168,6 +168,9 @@ pembayaran akun developer aktif.
 | `skin_batik` | Skin Batik | Skin |
 | `skin_planet` | Skin Planet | Skin |
 
+Selama produknya belum ada, tombol toko dan bagian skin spesial disembunyikan;
+begitu ada harganya, keduanya muncul sendiri tanpa pembaruan aplikasi.
+
 ### AdMob
 
 1. Tambah aplikasi Android `com.pixelmatrix.game` dan satu unit banner, lalu isi

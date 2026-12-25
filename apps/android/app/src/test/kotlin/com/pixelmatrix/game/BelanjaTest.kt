@@ -64,6 +64,22 @@ class BelanjaTest {
     private fun pembelian(id: String, status: Int, diakui: Boolean) =
         Purchase("""{"orderId":"GPA.1","packageName":"com.pixelmatrix.game","productIds":["$id"],"purchaseTime":1,"purchaseState":$status,"purchaseToken":"t-$id","acknowledged":$diakui}""", "")
 
+    @Test fun tokoBaruDipajangSetelahAdaHarganya() {
+        val konteks = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.app.Application>()
+        konteks.getSharedPreferences("toko", 0).edit().clear().commit()
+        class TokoKosong : com.pixelmatrix.game.toko.Toko(konteks) {
+            override fun segarkan() = Unit
+            override fun beli(activity: android.app.Activity, p: Produk) = Unit
+            override fun pulihkan() = Unit
+            fun adaHarga() { harga = mapOf(Produk.DONAT to "Rp10.000") }
+        }
+        val t = TokoKosong()
+        assertFalse(t.dipajang)
+        t.adaHarga()
+        assertTrue(t.dipajang)
+        assertTrue("tetap dipajang saat dibuka lagi tanpa internet", TokoKosong().dipajang)
+    }
+
     @Test fun pembelianDipilahMenurutStatusnya() {
         val isi = pilah(
             listOf(

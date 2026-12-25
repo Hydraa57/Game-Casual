@@ -42,6 +42,17 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- Undangan room: dibuka langsung di sini, bukan di peramban. Izinnya
+                 dicek lewat /.well-known/assetlinks.json di apps/web/public. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:host="game-casual-web.vercel.app" />
+                <data android:pathPrefix="/id/play/room" />
+                <data android:pathPrefix="/en/play/room" />
+            </intent-filter>
         </activity>
 
         <meta-data

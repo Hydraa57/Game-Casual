@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.pixelmatrix.game",
+      "sha256_cert_fingerprints": [
+        "04:BF:13:EA:A8:89:86:08:67:89:F8:FA:3C:E0:15:4B:C3:B8:BC:19:90:59:D1:F0:15:11:FF:05:56:00:2E:DD"
+      ]
+    }
+  }
+]

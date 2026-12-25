@@ -236,4 +236,37 @@ class OnlineTest {
         aturan.potretSaja("online-hasil-cari")
         a.tutup()
     }
+
+    @Test
+    fun `kode dari tautan undangan`() {
+        fun kode(x: String) = kodeUndangan(android.net.Uri.parse(x))
+        assertEquals("ABC234", kode("https://game-casual-web.vercel.app/id/play/room?code=ABC234"))
+        assertEquals("ABC234", kode("https://game-casual-web.vercel.app/en/play/room?code=abc234&x=1"))
+        assertEquals(null, kode("https://game-casual-web.vercel.app/id/play/room"))
+        assertEquals(null, kode("https://game-casual-web.vercel.app/id/play/room?code=<script>"))
+        assertEquals(null, kode("mailto:a@b.c"))
+        assertEquals(null, kodeUndangan(null))
+    }
+
+    @Test
+    fun `tautan undangan langsung masuk ke room temannya`() {
+        assumeTrue("butuh -Dpm.server", server.isNotEmpty())
+        val j = Jalur()
+        val a = masuk(j, "a")
+        a.buatRoom("Naya", "cat")
+        assertTrue(j.putar(5.0) { a.room != null })
+        val b = masuk(j, "b")
+        var dipakai = 0
+        aturan.mainClock.autoAdvance = false
+        aturan.setContent {
+            androidx.compose.runtime.CompositionLocalProvider(LocalAlat provides alat, com.pixelmatrix.game.tema.LocalTema provides alat.gudang.setelan.tema) {
+                LayarOnline({}, undangan = a.room!!.roomCode, onUndanganDipakai = { dipakai++ }, ruangAwal = b)
+            }
+        }
+        aturan.mainClock.advanceTimeBy(300)
+        assertTrue(j.putar(5.0) { b.room != null && a.room!!.players.size == 2 })
+        assertEquals("Bimo", a.room!!.players.last().nickname)
+        assertEquals(1, dipakai)
+        a.tutup(); b.tutup()
+    }
 }

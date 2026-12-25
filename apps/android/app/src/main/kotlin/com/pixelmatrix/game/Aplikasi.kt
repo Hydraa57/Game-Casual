@@ -44,7 +44,14 @@ enum class Rute {
 }
 
 @Composable
-fun Aplikasi(alat: Alat, tujuanAwal: Rute? = null, onTujuanDipakai: () -> Unit = {}, onGantiBahasa: () -> Unit = {}) {
+fun Aplikasi(
+    alat: Alat,
+    tujuanAwal: Rute? = null,
+    onTujuanDipakai: () -> Unit = {},
+    undangan: String? = null,
+    onUndanganDipakai: () -> Unit = {},
+    onGantiBahasa: () -> Unit = {},
+) {
     val tumpukan = rememberSaveable(
         saver = listSaver(
             save = { it.map(Rute::name) },
@@ -88,7 +95,7 @@ fun Aplikasi(alat: Alat, tujuanAwal: Rute? = null, onTujuanDipakai: () -> Unit =
                     Rute.HARIAN -> LayarSolo(Mode.HARIAN, ::keBeranda) { peringkat(Mode.HARIAN) }
                     Rute.KILAT -> LayarSolo(Mode.KILAT, ::keBeranda) { peringkat(Mode.KILAT) }
                     Rute.DUEL -> LayarDuel(::keBeranda)
-                    Rute.ONLINE -> LayarOnline(::keBeranda, { keBeranda(); buka(Rute.KILAT) }, { keBeranda(); buka(Rute.AKUN) })
+                    Rute.ONLINE -> LayarOnline(::keBeranda, { keBeranda(); buka(Rute.KILAT) }, { keBeranda(); buka(Rute.AKUN) }, undangan, onUndanganDipakai)
                     Rute.MISI -> LayarMisi(::kembali)
                     Rute.KOLEKSI -> LayarKoleksi({ buka(Rute.DUKUNG) }, ::kembali)
                     Rute.STATISTIK -> LayarStatistik({ buka(Rute.AKUN) }, ::kembali)

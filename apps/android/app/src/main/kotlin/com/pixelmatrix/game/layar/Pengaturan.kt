@@ -106,7 +106,7 @@ fun LayarPengaturan(onKembali: () -> Unit, onBuka: (Rute) -> Unit, onGantiBahasa
         if (pemain != null) KartuPemain(pemain) { onBuka(Rute.AKUN) }
         else TombolLembut(stringResource(R.string.akun_buat), { onBuka(Rute.AKUN) }, Modifier.fillMaxWidth(), Ikon.PIALA)
         JudulBagian(stringResource(R.string.lainnya))
-        TombolLembut(stringResource(R.string.dukung), { onBuka(Rute.DUKUNG) }, Modifier.fillMaxWidth(), Ikon.HATI)
+        if (alat.toko.dipajang) TombolLembut(stringResource(R.string.dukung), { onBuka(Rute.DUKUNG) }, Modifier.fillMaxWidth(), Ikon.HATI)
         TombolLembut(stringResource(R.string.cara_main), { onBuka(Rute.CARA_MAIN) }, Modifier.fillMaxWidth(), Ikon.TANYA)
         val privasi = "$SITUS/${stringResource(R.string.kode_bahasa)}/privacy"
         TombolLembut(stringResource(R.string.kebijakan_privasi), { konteks.bukaTautan(privasi) }, Modifier.fillMaxWidth(), Ikon.GEMBOK)

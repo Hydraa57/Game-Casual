@@ -41,8 +41,22 @@ abstract class Toko(context: Context) {
     /** Sudah dipesan tapi belum lunas, misalnya bayar tunai di minimarket. */
     var tertunda: Set<Produk> by mutableStateOf(emptySet())
         protected set
-    var harga: Map<Produk, String> by mutableStateOf(emptyMap())
-        protected set
+    private var isiHarga: Map<Produk, String> by mutableStateOf(emptyMap())
+    var harga: Map<Produk, String>
+        get() = isiHarga
+        protected set(baru) {
+            isiHarga = baru
+            if (baru.isNotEmpty() && !pernahBuka) { pernahBuka = true; catatan.edit { putBoolean(KUNCI_BUKA, true) } }
+        }
+    private var pernahBuka by mutableStateOf(catatan.getBoolean(KUNCI_BUKA, false))
+
+    /**
+     * Tokonya baru dipajang setelah Google pernah memberi harga. Selama produknya
+     * belum dibuat di Play Console, tombol yang berujung "toko tutup" cuma mengganggu;
+     * begitu dibuat, tokonya muncul sendiri tanpa pembaruan aplikasi.
+     */
+    val dipajang: Boolean get() = pernahBuka || milik.isNotEmpty()
+
     var status: StatusToko by mutableStateOf(StatusToko.MENYAMBUNG)
         protected set
     var kabar: Kabar? by mutableStateOf(null)
@@ -70,7 +84,7 @@ abstract class Toko(context: Context) {
 
     private fun baca(): Set<Produk> = catatan.getStringSet(KUNCI, null).orEmpty().mapNotNullTo(LinkedHashSet(), Produk::dari)
 
-    private companion object { const val KUNCI = "milik" }
+    private companion object { const val KUNCI = "milik"; const val KUNCI_BUKA = "pernah_buka" }
 }
 
 /**

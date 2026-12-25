@@ -115,7 +115,7 @@ private val BIRU = Color(0xFF4D9BE6)
 private val MERAH = Color(0xFFE43B44)
 
 @Composable
-fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun: () -> Unit = {}, ruangAwal: RuangOnline? = null) {
+fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun: () -> Unit = {}, undangan: String? = null, onUndanganDipakai: () -> Unit = {}, ruangAwal: RuangOnline? = null) {
     val alat = LocalAlat.current
     val ruang = ruangAwal ?: remember {
         val h = Handler(Looper.getMainLooper())
@@ -152,7 +152,7 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun:
             // Selama belum tersambung, tidak ada formulir sama sekali: mengisi
             // nama dan kode lalu tahu servernya belum siap itu mengesalkan.
             ruang.sambungan != Sambungan.TERSAMBUNG -> Gerbang(ruang, onKeluar, onMainLain)
-            else -> PintuMasuk(ruang, onKeluar, onAkun)
+            else -> PintuMasuk(ruang, onKeluar, onAkun, undangan, onUndanganDipakai)
         }
         // Lobby yang sinyalnya putus ditutup dulu. Tombol di bawahnya tidak akan
         // sampai ke server, dan daftar pemainnya sudah tidak bisa dipercaya.
@@ -278,7 +278,7 @@ private fun BarisTahap(nama: String, selesai: Boolean, jalan: Boolean) {
 // ------------------------------------------------------------ pintu masuk
 
 @Composable
-private fun PintuMasuk(ruang: RuangOnline, onKeluar: () -> Unit, onAkun: () -> Unit) {
+private fun PintuMasuk(ruang: RuangOnline, onKeluar: () -> Unit, onAkun: () -> Unit, undangan: String?, onUndanganDipakai: () -> Unit) {
     val alat = LocalAlat.current
     val t = LocalTema.current
     val s = alat.gudang.setelan
@@ -292,6 +292,13 @@ private fun PintuMasuk(ruang: RuangOnline, onKeluar: () -> Unit, onAkun: () -> U
     val namaSah = akun != null || (Regex("^[\\p{L}\\p{N} _.-]+$").matches(nama) &&
         nama.length in Rules.NICKNAME_MIN_LENGTH..Rules.NICKNAME_MAX_LENGTH && !NamaKasar.mengandung(nama))
     val bisa = namaSah && !ruang.sibuk && ruang.sambungan == Sambungan.TERSAMBUNG
+    // Datang dari tautan undangan: langsung masuk, tidak perlu menyalin kodenya lagi.
+    LaunchedEffect(undangan) {
+        if (undangan == null) return@LaunchedEffect
+        kode = undangan
+        if (bisa) ruang.gabung(undangan, nama, avatar)
+        onUndanganDipakai()
+    }
     fun simpan() { if (akun == null) alat.gudang.ubahSetelan { it.copy(nama = nama, avatar = avatar) } }
 
     Halaman(stringResource(R.string.mode_online), onKeluar, Modifier.imePadding(), aksi = { LampuSambungan(ruang) }) {

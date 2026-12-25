@@ -114,12 +114,14 @@ fun LayarKoleksi(onDukung: () -> Unit = {}, onKembali: () -> Unit) {
                 val terbuka = pangkat >= syarat
                 BarisPilihan(alat.kulit == k, terbuka, stringResource(namaKulit(k)), stringResource(R.string.pangkat_angka, syarat), { pakai(k) }) { ContohKulit(k) }
             }
-            JudulBagian(stringResource(R.string.skin_spesial))
-            Teks(stringResource(R.string.skin_spesial_ket), badan(15.sp), warna = t.teksRedup)
-            for (k in Kulit.SPESIAL) {
-                val milik = alat.toko.punya(k.produk)
-                val label = if (k == Kulit.SULTAN) stringResource(R.string.hadiah_dukung) else alat.toko.harga[k.produk]
-                BarisPilihan(alat.kulit == k, milik, stringResource(namaKulit(k)), label, { if (milik) pakai(k) else dilihat = k }, bisaDiketuk = true) { ContohKulit(k) }
+            if (alat.toko.dipajang) {
+                JudulBagian(stringResource(R.string.skin_spesial))
+                Teks(stringResource(R.string.skin_spesial_ket), badan(15.sp), warna = t.teksRedup)
+                for (k in Kulit.SPESIAL) {
+                    val milik = alat.toko.punya(k.produk)
+                    val label = if (k == Kulit.SULTAN) stringResource(R.string.hadiah_dukung) else alat.toko.harga[k.produk]
+                    BarisPilihan(alat.kulit == k, milik, stringResource(namaKulit(k)), label, { if (milik) pakai(k) else dilihat = k }, bisaDiketuk = true) { ContohKulit(k) }
+                }
             }
             JudulBagian(stringResource(R.string.tema))
             for (x in Tema.entries) {

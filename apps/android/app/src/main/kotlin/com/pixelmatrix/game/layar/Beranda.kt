@@ -94,7 +94,7 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
             val jarak = Modifier.padding(bottom = 14.dp)
             Row(jarak, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                 BarisPemain(alat.akun.pemain?.name, p.xp, Pencatat.rentetanHidup(p, hari), Modifier.weight(1f)) { onBuka(Rute.STATISTIK) }
-                TombolIkon(Ikon.HATI, stringResource(R.string.dukung), { onBuka(Rute.DUKUNG) }, warna = Color(0xFFFF6B9D))
+                if (alat.toko.dipajang) TombolIkon(Ikon.HATI, stringResource(R.string.dukung), { onBuka(Rute.DUKUNG) }, warna = Color(0xFFFF6B9D))
             }
             LogoMatriks(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 20.dp))
 

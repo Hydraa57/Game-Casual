@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.content.res.Configuration
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -17,12 +18,14 @@ import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
+import com.pixelmatrix.engine.Rules
 import com.pixelmatrix.game.data.hariIni
 import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     private val alat get() = (application as PixelMatrixApp).alat
     private var pintasan by mutableStateOf<Rute?>(null)
+    private var undangan by mutableStateOf<String?>(null)
 
     override fun attachBaseContext(dasar: Context) {
         val bahasa = (dasar.applicationContext as? PixelMatrixApp)?.alat?.gudang?.setelan?.bahasa.orEmpty()
@@ -34,7 +37,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         // Tombol volume selalu mengatur suara game, juga saat sedang hening.
         volumeControlStream = AudioManager.STREAM_MUSIC
-        if (savedInstanceState == null) pintasan = rutePintasan(intent)
+        if (savedInstanceState == null) terima(intent)
         pasangPintasan()
 
         setContent {
@@ -51,6 +54,8 @@ class MainActivity : ComponentActivity() {
                 alat = alat,
                 tujuanAwal = pintasan,
                 onTujuanDipakai = { pintasan = null },
+                undangan = undangan,
+                onUndanganDipakai = { undangan = null },
                 onGantiBahasa = { recreate() },
             )
         }
@@ -58,6 +63,11 @@ class MainActivity : ComponentActivity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        terima(intent)
+    }
+
+    private fun terima(intent: Intent?) {
+        undangan = kodeUndangan(intent?.data) ?: undangan
         rutePintasan(intent)?.let { pintasan = it }
     }
 
@@ -85,6 +95,7 @@ class MainActivity : ComponentActivity() {
     private fun rutePintasan(intent: Intent?): Rute? = when (intent?.action) {
         AKSI_HARIAN -> Rute.HARIAN
         AKSI_KILAT -> Rute.KILAT
+        Intent.ACTION_VIEW -> Rute.ONLINE
         else -> null
     }
 
@@ -111,6 +122,10 @@ class MainActivity : ComponentActivity() {
         const val AKSI_KILAT = "com.pixelmatrix.game.KILAT"
     }
 }
+
+/** Kode room dari tautan undangan `/play/room?code=...`; `null` kalau bentuknya bukan kode. */
+fun kodeUndangan(tautan: Uri?): String? =
+    tautan?.takeIf { it.isHierarchical }?.getQueryParameter("code")?.uppercase()?.takeIf { it.length == Rules.ROOM_CODE_LENGTH && it.all(Char::isLetterOrDigit) }
 
 /** Konteks dengan bahasa pilihan pemain; kosong berarti ikut bahasa HP. */
 fun Context.berbahasa(kode: String): Context {
