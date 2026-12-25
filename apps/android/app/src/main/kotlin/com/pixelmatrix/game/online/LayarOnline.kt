@@ -455,8 +455,8 @@ private fun EmojiMelayang(emoji: String) {
     LaunchedEffect(Unit) { m.animateTo(1f, tween(1900, easing = LinearEasing)) }
     if (m.value >= 1f) return
     Teks(
-        emoji, badan(38.sp),
-        Modifier.offset((-9).dp, (-12).dp).graphicsLayer {
+        emoji, badan(31.sp),
+        Modifier.offset((-7).dp, (-7).dp).graphicsLayer {
             val x = m.value
             val besar = if (diam) 1f else if (x < 0.12f) x / 0.12f * 1.25f else 1.25f - 0.25f * ((x - 0.12f) / 0.1f).coerceAtMost(1f)
             scaleX = besar; scaleY = besar
