@@ -34,7 +34,9 @@ import com.pixelmatrix.game.Alat
 import com.pixelmatrix.game.data.HasilRonde
 import com.pixelmatrix.game.data.Mode
 import com.pixelmatrix.game.data.Pencatat
+import com.pixelmatrix.game.data.Perekam
 import com.pixelmatrix.game.data.Progres
+import com.pixelmatrix.game.data.Rekaman
 import com.pixelmatrix.game.data.Ronde
 import com.pixelmatrix.game.data.hariIni
 import com.pixelmatrix.game.data.seedHarian
@@ -123,7 +125,18 @@ class SesiSolo(
     /** Sisa waktu 0..1 untuk bilah; dibaca hanya di fase gambar. */
     val sisaWaktu = androidx.compose.runtime.mutableFloatStateOf(1f)
 
+    private var seed = 0
     private var state: GameState = buatRonde()
+    /**
+     * Waktu yang sudah lewat di layar tapi belum cukup untuk satu detak engine.
+     *
+     * Engine maju dalam detak tetap supaya rondenya bisa diputar ulang persis sama
+     * di server. Sisanya tetap dipakai menggambar, jadi layar 120 Hz tidak
+     * terlihat tersendat.
+     */
+    private var sisaDetak = 0.0
+    private var detak = 0
+    private val perekam = Perekam()
     private var fasePapan = 0f
     private var hitung = 3
     private var emas = 0
@@ -147,14 +160,14 @@ class SesiSolo(
 
     override val ukuran: Int get() = state.config.gridSize
     override val pixels: List<Pixel> get() = if (fase == Fase.RUNTUH || fase == Fase.HASIL) emptyList() else state.board.pixels
-    override fun umur(p: Pixel): Float = (state.elapsedMs - p.spawnedAtMs).toFloat()
-    override fun sisa(p: Pixel): Float = remainingRatio(p, state.elapsedMs).toFloat()
+    override fun umur(p: Pixel): Float = (state.elapsedMs + sisaDetak - p.spawnedAtMs).toFloat()
+    override fun sisa(p: Pixel): Float = remainingRatio(p, state.elapsedMs + sisaDetak).toFloat()
     override fun sembunyikanSimbol(p: Pixel): Boolean = p.kind == PixelKind.NORMAL && hud.chaos == ChaosModifier.BLACKOUT
 
     // ------------------------------------------------------------- kontrol
 
     private fun buatRonde(): GameState {
-        val seed = seedTetap ?: if (mode == Mode.HARIAN) seedHarian(hari) else System.nanoTime().toInt()
+        seed = seedTetap ?: if (mode == Mode.HARIAN) seedHarian(hari) else System.nanoTime().toInt()
         return createGameState(seed, aturan.config).startingAtLevel(aturan.levelAwal)
     }
 
@@ -176,6 +189,8 @@ class SesiSolo(
     fun ulang() {
         efek.bersihkan()
         state = buatRonde()
+        sisaDetak = 0.0; detak = 0
+        perekam.ulang()
         emas = 0; nyawaDiambil = 0; bomKena = 0
         dasarCatatan = null
         hasil = null
@@ -187,6 +202,7 @@ class SesiSolo(
     fun lanjutDariCheckpoint() {
         if (!canContinue(state)) return
         efek.bersihkan()
+        perekam.lanjut(detak)
         state = pauseGame(continueFromCheckpoint(state))
         hasil = null
         perbaruiHud()
@@ -195,6 +211,9 @@ class SesiSolo(
 
     val bisaLanjut: Int? get() = if (canContinue(state)) state.checkpoint?.level else null
     val sisaLanjut: Int get() = state.continuesLeft
+
+    /** Catatan ronde ini untuk papan peringkat; `null` kalau terlalu panjang untuk dikirim. */
+    val rekaman: Rekaman? get() = perekam.hasil(mode, seed, hari, detak)
 
     fun jeda() {
         if (fase != Fase.MAIN && fase != Fase.HITUNG) return
@@ -232,6 +251,7 @@ class SesiSolo(
             efek.riak(kolom + 0.5f, baris + 0.5f, -1, 0.16f)
             return
         }
+        perekam.ketuk(detak, p.id)
         val r = applyClick(state, p.id)
         state = r.state
         r.events.forEach { terima(it, p) }
@@ -267,10 +287,15 @@ class SesiSolo(
                 }
             }
             Fase.MAIN -> if (efek.henti <= 0f) {
-                val sebelum = state.board.pixels
-                val r = step(state, dt.toDouble())
-                state = r.state
-                for (e in r.events) terima(e, if (e is GameEvent.PixelExpired) sebelum.find { it.id == e.pixelId } else null)
+                sisaDetak += dt
+                while (sisaDetak >= Rekaman.DETAK_MS && state.status == GameStatus.RUNNING) {
+                    sisaDetak -= Rekaman.DETAK_MS
+                    detak++
+                    val sebelum = state.board.pixels
+                    val r = step(state, Rekaman.DETAK_MS)
+                    state = r.state
+                    for (e in r.events) terima(e, if (e is GameEvent.PixelExpired) sebelum.find { it.id == e.pixelId } else null)
+                }
                 val batas = state.config.timeLimitMs
                 if (batas != null) sisaWaktu.floatValue = (1 - state.elapsedMs / batas).toFloat().coerceIn(0f, 1f)
                 perbaruiHud()
@@ -396,6 +421,7 @@ class SesiSolo(
             hari = hari,
         )
         val (baru, h) = Pencatat.catat(dasar, ronde)
+        rekaman?.let { alat.akun.catatRonde(it, s.score) }
         alat.gudang.ubah { baru.copy(setelan = it.setelan, tutorialDilihat = it.tutorialDilihat, sudahCaraMain = it.sudahCaraMain) }
         hasil = h
     }

@@ -71,7 +71,8 @@ fun namaKulit(k: Kulit): Int = when (k) {
 
 @Composable
 fun LayarBeranda(onBuka: (Rute) -> Unit) {
-    val p = LocalAlat.current.gudang.progres
+    val alat = LocalAlat.current
+    val p = alat.gudang.progres
     val t = LocalTema.current
     val hari = hariIni()
     Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
@@ -89,7 +90,7 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
         ) {
             val jarak = Modifier.padding(bottom = 14.dp)
             Row(jarak, horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                BarisPemain(p.xp, Pencatat.rentetanHidup(p, hari), Modifier.weight(1f)) { onBuka(Rute.STATISTIK) }
+                BarisPemain(alat.akun.pemain?.name, p.xp, Pencatat.rentetanHidup(p, hari), Modifier.weight(1f)) { onBuka(Rute.STATISTIK) }
                 TombolIkon(Ikon.HATI, stringResource(R.string.dukung), { onBuka(Rute.DUKUNG) }, warna = Color(0xFFFF6B9D))
             }
             LogoMatriks(Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 20.dp))
@@ -134,7 +135,7 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
             Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 MenuKecil(Ikon.SASARAN, stringResource(R.string.misi), "$selesai/3", Modifier.weight(1f)) { onBuka(Rute.MISI) }
                 MenuKecil(Ikon.PALET, stringResource(R.string.koleksi), null, Modifier.weight(1f)) { onBuka(Rute.KOLEKSI) }
-                MenuKecil(Ikon.GRAFIK, stringResource(R.string.statistik), null, Modifier.weight(1f)) { onBuka(Rute.STATISTIK) }
+                MenuKecil(Ikon.PIALA, stringResource(R.string.peringkat), null, Modifier.weight(1f)) { onBuka(Rute.PERINGKAT) }
                 MenuKecil(Ikon.GERIGI, stringResource(R.string.pengaturan), null, Modifier.weight(1f)) { onBuka(Rute.PENGATURAN) }
             }
         }
@@ -144,13 +145,14 @@ fun LayarBeranda(onBuka: (Rute) -> Unit) {
 }
 
 @Composable
-private fun BarisPemain(xp: Int, rentetan: Int, modifier: Modifier, onKetuk: () -> Unit) {
+private fun BarisPemain(nama: String?, xp: Int, rentetan: Int, modifier: Modifier, onKetuk: () -> Unit) {
     val t = LocalTema.current
     val pangkat = Pangkat.dari(xp)
     Tekan(onKetuk, modifier.fillMaxWidth(), t.permukaan, t.bibir, 18.dp, 4.dp) {
         Row(Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Teks(stringResource(R.string.pangkat_angka, pangkat), judul(16.sp))
+                val angka = stringResource(R.string.pangkat_angka, pangkat)
+                Teks(if (nama != null) "$nama · $angka" else angka, judul(16.sp), baris = 1)
                 BilahPixel(
                     Pangkat.terkumpul(xp) / Pangkat.butuh(pangkat).toFloat(), 18, Color(0xFF63C74D),
                     Modifier.fillMaxWidth().padding(top = 5.dp), 9.dp,

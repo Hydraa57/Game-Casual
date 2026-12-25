@@ -69,6 +69,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         // Pembayaran tunai bisa lunas saat aplikasinya sedang ditutup.
         alat.toko.segarkan()
+        // Skor yang tercetak saat tidak ada internet menyusul di sini.
+        alat.akun.kirimTertunda()
         // Pemain baru menyelesaikan latihannya dulu, baru ditanya soal iklan.
         if (alat.gudang.progres.sudahCaraMain) alat.iklan.siapkan(this)
     }

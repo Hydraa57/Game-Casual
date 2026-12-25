@@ -14,6 +14,7 @@ import com.pixelmatrix.engine.remainingRatio
 import com.pixelmatrix.game.Alat
 import com.pixelmatrix.game.data.HasilRonde
 import com.pixelmatrix.game.data.Mode
+import com.pixelmatrix.game.data.Pangkat
 import com.pixelmatrix.game.data.Pencatat
 import com.pixelmatrix.game.data.Ronde
 import com.pixelmatrix.game.data.hariIni
@@ -32,6 +33,7 @@ import kotlin.math.min
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.decodeFromJsonElement
 import kotlinx.serialization.json.put
@@ -91,6 +93,13 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         private set
     var hasilRonde by mutableStateOf<HasilRonde?>(null)
         private set
+    /** Sedang mencari lawan acak; `null` kalau tidak. */
+    var antrean by mutableStateOf<Antrean?>(null)
+        private set
+    /** Kapan [antrean] terakhir dikabarkan (nanoTime), untuk menghitung mundur di layar. */
+    var antreanSejak = 0L
+        private set
+    private var pencari: Pair<String, String>? = null
 
     private var kunciSesi: String? = null
     private var jam = 0.0
@@ -124,6 +133,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     fun dibukaLagi() { if (soket.hidup) periksa() else soket.cobaSekarang() }
 
     fun tutup() {
+        if (antrean != null) soket.kirim("queue:leave")
         if (room != null) soket.kirim("room:leave")
         kunciSesi = null
         soket.tutup()
@@ -177,7 +187,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     fun buatRoom(nama: String, avatar: String, setelan: SetelanRoom? = null, sesudah: () -> Unit = {}) = minta(
         "room:create",
         buildJsonObject {
-            put("nickname", nama); put("avatar", avatar)
+            identitas(nama, avatar)
             if (setelan != null) putJsonObject("settings") {
                 put("maxPlayers", setelan.maxPlayers); put("targetScore", setelan.targetScore); put("timeLimitSec", setelan.timeLimitSec)
             }
@@ -185,8 +195,45 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     ) { diterima(it); sesudah() }
 
     fun gabung(kode: String, nama: String, avatar: String) = minta(
-        "room:join", buildJsonObject { put("roomCode", kode); put("nickname", nama); put("avatar", avatar) },
+        "room:join", buildJsonObject { put("roomCode", kode); identitas(nama, avatar) },
     ) { diterima(it) }
+
+    /** Server memeriksa sendiri kuncinya; tanpa akun, pemainnya ikut sebagai tamu. */
+    private fun JsonObjectBuilder.identitas(nama: String, avatar: String) {
+        put("nickname", nama)
+        put("avatar", avatar)
+        alat.akun.kunci?.let { put("playerToken", it) }
+    }
+
+    // ------------------------------------------------------- cari lawan
+
+    /** Cari lawan acak. Kalau tidak ada yang online, server memberi bot; match-nya mulai sendiri. */
+    fun cariLawan(nama: String, avatar: String) {
+        pencari = nama to avatar
+        minta(
+            "queue:join",
+            buildJsonObject { identitas(nama, avatar); put("level", Pangkat.dari(alat.gudang.progres.xp)) },
+        ) { kabarAntrean(json.decodeFromJsonElement(it)) }
+    }
+
+    fun batalCari() {
+        pencari = null
+        antrean = null
+        soket.kirim("queue:leave")
+    }
+
+    fun cariLagi() {
+        val (nama, avatar) = pencari ?: return keluarRoom()
+        keluarRoom()
+        cariLawan(nama, avatar)
+    }
+
+    private fun kabarAntrean(a: Antrean) {
+        // Kabar terakhir bisa menyusul setelah lawannya ketemu atau pencariannya dibatalkan.
+        if (pencari == null || room != null) return
+        antreanSejak = System.nanoTime()
+        antrean = a
+    }
 
     fun keluarRoom() {
         soket.kirim("room:leave")
@@ -279,9 +326,15 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     }
 
     private fun siapDipakai() {
+        val baru = sambungan != Sambungan.TERSAMBUNG
         sambungan = Sambungan.TERSAMBUNG
         diperbarui = false
         if (galat == "BELUM_NYAMBUNG") galat = null
+        // Antrean ikut hilang saat sinyalnya putus; niat mencarinya belum tentu.
+        if (baru && antrean != null && kunciSesi == null) {
+            antrean = null
+            pencari?.let { (nama, avatar) -> cariLawan(nama, avatar) }
+        }
     }
 
     override fun tertahan(sebab: SoketIo.Sebab) {
@@ -331,6 +384,13 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
             "room:state" -> {
                 room = baca(isi)
                 if (room?.status == "waiting" && hasil == null) match = null
+            }
+            "queue:status" -> kabarAntrean(baca(isi))
+            "queue:matched" -> {
+                diterima(isi ?: JsonNull)
+                antrean = null
+                alat.suara.main(Efek.BUKA)
+                alat.getar.rasakan(Getaran.HADIAH)
             }
             "server:shutdown" -> diperbarui = true
             "error" -> galat = baca<Galat>(isi).code

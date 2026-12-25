@@ -2,8 +2,11 @@ package com.pixelmatrix.game
 
 import android.app.Application
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import androidx.compose.runtime.staticCompositionLocalOf
+import com.pixelmatrix.game.akun.Akun
 import com.pixelmatrix.game.data.Gudang
 import com.pixelmatrix.game.gambar.Kulit
 import com.pixelmatrix.game.iklan.Iklan
@@ -12,14 +15,16 @@ import com.pixelmatrix.game.suara.Suara
 import com.pixelmatrix.game.toko.Toko
 import com.pixelmatrix.game.toko.TokoPlay
 import com.pixelmatrix.game.toko.TokoUji
+import java.io.File
 
 /** Benda yang dibutuhkan hampir semua layar, dibuat sekali per proses. */
-class Alat(private val context: Context) {
+class Alat(private val context: Context, akunTiruan: Akun? = null) {
     val gudang = Gudang(context)
     val suara = Suara(context)
     val getar = Getar(context)
     val toko: Toko = if (BuildConfig.TOKO_UJI) TokoUji(context) else TokoPlay(context)
     val iklan = Iklan(context, toko)
+    val akun = akunTiruan ?: Handler(Looper.getMainLooper()).let { h -> Akun(File(context.filesDir, "akun.json"), BuildConfig.AKUN, { h.post(it) }) }
 
     init {
         terapkanSetelan()

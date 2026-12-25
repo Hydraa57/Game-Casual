@@ -26,7 +26,14 @@ GAME MODES
 • Daily: 90 seconds on one board that is the same for everyone, new every day
 • Blitz 60: sixty seconds, no lives, all score
 • Duel: two players, two boards, one phone
-• Play together: 2 to 8 players online on the same board, with teams and bots
+• Find opponents: get matched with whoever is online, or a bot when it's quiet
+• Play together: make a room for 2 to 8 friends, with teams and bots
+
+TAKE NUMBER ONE
+• Classic and Blitz leaderboards, weekly and all time
+• A Daily board that starts fresh every day
+• A ranking of online wins against real players
+• Scores are recomputed on the server, so cheats don't get in
 
 THINGS TO COLLECT
 • 5 pixel shapes: Candy, Retro, Crystal, Marble, Neon
@@ -43,11 +50,11 @@ EASY TO LIVE WITH
 • A setting to reduce motion on screen
 • English and Indonesian
 
-Free, with no account needed. There are small ads on the home and result screens, and supporting the developer removes them. Special skins are looks only, so nobody can pay to win.
+Free. You only need an account to join the leaderboards, and it takes just a name, no email or phone number. There are small ads on the home and result screens, and supporting the developer removes them. Special skins are looks only, so nobody can pay to win.
 ```
 
 ## What's new (max 500)
 
 ```
-New skins: Donut, Batik, Planet, and Royal. There is also a small banner on the home and result screens, which supporting the developer removes.
+Leaderboards! Create an account with just a name and go for number one in Classic, Daily, Blitz, and online. Find opponents matches you with whoever is online, or a bot when it's quiet. New skins: Donut, Batik, Planet, and Royal. There is also a small banner on the home and result screens, which supporting the developer removes.
 ```

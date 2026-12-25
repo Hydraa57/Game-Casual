@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dailySeed, parseReplay, RANKED_MODES, replayRound } from './replay';
 import type { Replay, ReplayVerdict } from './replay';
 import { simulateReplay } from './replay.sim';
+import fromAndroid from './replay-android.json';
 
 const scoreOf = (verdict: ReplayVerdict): number => {
   if (!verdict.ok) throw new Error(`ditolak: ${verdict.reason}`);
@@ -19,6 +20,20 @@ describe('replayRound', () => {
       expect(verdict).toMatchObject({
         result: { level: state.board.level, bestCombo: state.score.bestCombo },
       });
+    }
+  });
+
+  it('ronde yang dimainkan aplikasi Android diputar ulang dengan skor yang sama', () => {
+    // Ditulis oleh AkunTest.kt di apps/android. Kalau ini gagal, skor pemain
+    // Android akan berbeda dari yang tertulis di layarnya, atau ditolak.
+    expect(fromAndroid).toHaveLength(4);
+    for (const { score, level, replay } of fromAndroid) {
+      const parsed = parseReplay(replay);
+      if (parsed === null) throw new Error('bentuknya ditolak');
+      const verdict = replayRound(parsed);
+      expect(scoreOf(verdict)).toBe(score);
+      expect(verdict).toMatchObject({ result: { level } });
+      expect(score).toBeGreaterThan(200);
     }
   });
 

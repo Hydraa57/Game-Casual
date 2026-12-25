@@ -19,3 +19,4 @@ apps/mobile/android/
 
 # Aplikasi Android Kotlin: Gradle, Kotlin, XML, dan rekaman tes. Bukan urusan Prettier.
 apps/android/
+packages/shared/src/engine/replay-android.json

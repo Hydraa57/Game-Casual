@@ -187,6 +187,29 @@ Empat sifat yang menentukan bentuknya:
 
 `userId` **dibuang sebelum hasil match disiarkan** ke client. Layar hasil tidak membutuhkannya, dan mengirimkannya berarti setiap pemain bisa membaca id internal lawannya.
 
+### Akun aplikasi Android dan papan peringkat (`apps/accounts`)
+
+Satu Supabase Edge Function (`game`, Singapura) dengan skema `game` yang tidak
+dibuka lewat REST Supabase. Akunnya cukup nama; sandi opsional dan hanya dipakai
+untuk membuka akun di HP lain. Kunci sesinya acak, berawalan `pma_`, dan yang
+disimpan cuma SHA-256-nya.
+
+- **Skor tidak pernah dipercaya.** Aplikasi memainkan ronde solo dalam detak
+  tetap 10 ms dan mengirim seed plus daftar ketukannya. Server memutar ulang
+  dengan engine yang sama (`packages/shared/src/engine/replay.ts`) dan mencatat
+  skor hitungannya sendiri. Papan yang bukan seed hari itu, ketukan yang mustahil,
+  dan reaksi yang terlalu cepat ditolak.
+- **Mengubah aturan main berarti mengubah ketiganya bersamaan**: engine Kotlin,
+  engine TypeScript, dan fungsi yang sudah di-deploy. `replay-android.json`
+  ditulis tes Android dan diperiksa tes TypeScript; kalau tidak cocok, skor
+  pemain akan ditolak.
+- **Menang online** dilaporkan game-server, ditandatangani kunci Ed25519 yang
+  dibuat saat prosesnya mulai dan bisa diperiksa lewat `GET /match-key`. Tidak ada
+  rahasia yang perlu dipasang di dua tempat.
+- **Cari lawan** (`queue:join`) mengumpulkan sampai 4 orang, menunggu 4 detik
+  setelah orang kedua datang, dan memberi bot kalau 12 detik tidak ada siapa pun.
+  Room-nya room biasa dengan `quickMatch: true`: tanpa lobby, mulai sendiri.
+
 ## 6. Deployment & Skalabilitas
 
 | Tahap | Web (`apps/web`) | Game server (`apps/game-server`) |

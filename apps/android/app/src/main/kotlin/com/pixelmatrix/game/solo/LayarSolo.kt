@@ -97,7 +97,7 @@ import com.pixelmatrix.game.tema.badan
 import com.pixelmatrix.game.tema.judul
 
 @Composable
-fun LayarSolo(mode: Mode, onKeluar: () -> Unit, sesiAwal: SesiSolo? = null) {
+fun LayarSolo(mode: Mode, onKeluar: () -> Unit, sesiAwal: SesiSolo? = null, onPeringkat: () -> Unit = {}) {
     val alat = LocalAlat.current
     val sesi = sesiAwal ?: remember(mode) { SesiSolo(mode, alat) }
 
@@ -121,7 +121,7 @@ fun LayarSolo(mode: Mode, onKeluar: () -> Unit, sesiAwal: SesiSolo? = null) {
         Arena(sesi)
         Lapisan(sesi.fase == Fase.JEDA) { KartuJeda(sesi) }
         Lapisan(sesi.fase == Fase.PENJELASAN) { sesi.penjelasan?.let { KartuPenjelasan(it, sesi::tutupPenjelasan) } }
-        Lapisan(sesi.fase == Fase.HASIL, bawah = { SlotIklan() }) { sesi.hasil?.let { KartuHasil(it, sesi, onKeluar) } }
+        Lapisan(sesi.fase == Fase.HASIL, bawah = { SlotIklan() }) { sesi.hasil?.let { KartuHasil(it, sesi, onKeluar, onPeringkat) } }
     }
 }
 

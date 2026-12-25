@@ -66,12 +66,17 @@ import kotlin.math.exp
 import com.pixelmatrix.game.R
 import com.pixelmatrix.game.gambar.Ikon
 import com.pixelmatrix.game.gambar.Wajah
+import com.pixelmatrix.game.akun.KartuPemain
+import com.pixelmatrix.game.tema.peringatan
 import com.pixelmatrix.game.komponen.BilahPixel
 import com.pixelmatrix.game.komponen.Halaman
 import com.pixelmatrix.game.komponen.IkonPixel
+import com.pixelmatrix.game.komponen.Isian
+import com.pixelmatrix.game.komponen.JenisIsian
 import com.pixelmatrix.game.komponen.JudulBagian
 import com.pixelmatrix.game.komponen.Kartu
 import com.pixelmatrix.game.komponen.Piko
+import com.pixelmatrix.game.komponen.PilihAvatar
 import com.pixelmatrix.game.komponen.Teks
 import com.pixelmatrix.game.komponen.Tombol
 import com.pixelmatrix.game.komponen.TombolIkon
@@ -98,7 +103,7 @@ private val BIRU = Color(0xFF4D9BE6)
 private val MERAH = Color(0xFFE43B44)
 
 @Composable
-fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, ruangAwal: RuangOnline? = null) {
+fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun: () -> Unit = {}, ruangAwal: RuangOnline? = null) {
     val alat = LocalAlat.current
     val ruang = ruangAwal ?: remember {
         val h = Handler(Looper.getMainLooper())
@@ -117,7 +122,8 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, ruangAw
 
     fun mundur() {
         when {
-            ruang.hasil != null -> ruang.kembaliKeLobby()
+            ruang.antrean != null -> ruang.batalCari()
+            ruang.hasil != null -> if (ruang.room?.quickMatch == true) ruang.keluarRoom() else ruang.kembaliKeLobby()
             ruang.room != null -> yakinKeluar = true
             else -> onKeluar()
         }
@@ -129,11 +135,12 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, ruangAw
         val match = ruang.match
         when {
             room != null && match != null -> LayarMatch(ruang, match) { yakinKeluar = true }
+            room != null && room.quickMatch -> Perkenalan(ruang, room)
             room != null -> Lobby(ruang, room) { yakinKeluar = true }
             // Selama belum tersambung, tidak ada formulir sama sekali: mengisi
             // nama dan kode lalu tahu servernya belum siap itu mengesalkan.
             ruang.sambungan != Sambungan.TERSAMBUNG -> Gerbang(ruang, onKeluar, onMainLain)
-            else -> PintuMasuk(ruang, onKeluar)
+            else -> PintuMasuk(ruang, onKeluar, onAkun)
         }
         // Lobby yang sinyalnya putus ditutup dulu. Tombol di bawahnya tidak akan
         // sampai ke server, dan daftar pemainnya sudah tidak bisa dipercaya.
@@ -148,6 +155,7 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, ruangAw
                 }
             }
         }
+        Lapisan(ruang.antrean != null && room == null) { ruang.antrean?.let { KartuCari(ruang, it) } }
         Lapisan(yakinKeluar) {
             Kartu(Modifier.fillMaxWidth(), PaddingValues(20.dp)) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -258,102 +266,119 @@ private fun BarisTahap(nama: String, selesai: Boolean, jalan: Boolean) {
 // ------------------------------------------------------------ pintu masuk
 
 @Composable
-private fun PintuMasuk(ruang: RuangOnline, onKeluar: () -> Unit) {
+private fun PintuMasuk(ruang: RuangOnline, onKeluar: () -> Unit, onAkun: () -> Unit) {
     val alat = LocalAlat.current
     val t = LocalTema.current
     val s = alat.gudang.setelan
-    var nama by rememberSaveable { mutableStateOf(s.nama) }
-    var avatar by rememberSaveable { mutableStateOf(s.avatar) }
+    val akun = alat.akun.pemain
+    var namaTamu by rememberSaveable { mutableStateOf(s.nama) }
+    var avatarTamu by rememberSaveable { mutableStateOf(s.avatar) }
     var kode by rememberSaveable { mutableStateOf("") }
-    val namaSah = Regex("^[\\p{L}\\p{N} _.-]+$").matches(nama.trim()) &&
-        nama.trim().length in Rules.NICKNAME_MIN_LENGTH..Rules.NICKNAME_MAX_LENGTH && !NamaKasar.mengandung(nama)
+    // Yang punya akun bermain dengan nama akunnya, supaya menangnya jelas milik siapa.
+    val nama = akun?.name ?: namaTamu.trim()
+    val avatar = akun?.avatar ?: avatarTamu
+    val namaSah = akun != null || (Regex("^[\\p{L}\\p{N} _.-]+$").matches(nama) &&
+        nama.length in Rules.NICKNAME_MIN_LENGTH..Rules.NICKNAME_MAX_LENGTH && !NamaKasar.mengandung(nama))
     val bisa = namaSah && !ruang.sibuk && ruang.sambungan == Sambungan.TERSAMBUNG
-    fun simpan() = alat.gudang.ubahSetelan { it.copy(nama = nama.trim(), avatar = avatar) }
+    fun simpan() { if (akun == null) alat.gudang.ubahSetelan { it.copy(nama = nama, avatar = avatar) } }
 
     Halaman(stringResource(R.string.mode_online), onKeluar, Modifier.imePadding(), aksi = { LampuSambungan(ruang) }) {
         KabarSambungan(ruang)
-        Kartu(Modifier.fillMaxWidth()) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Isian(nama, { nama = it.take(Rules.NICKNAME_MAX_LENGTH) }, stringResource(R.string.nama_kamu), stringResource(R.string.nama_contoh))
-                if (nama.isNotEmpty() && !namaSah) {
-                    Teks(stringResource(if (NamaKasar.mengandung(nama)) R.string.nama_kasar else R.string.nama_aturan), badan(14.sp), warna = if (t.terang) Color(0xFFB3202B) else Color(0xFFFF9AA2))
-                }
-                for (baris in AVATAR.keys.chunked(8)) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    for (id in baris) {
-                        val pilih = id == avatar
-                        Box(
-                            Modifier.weight(1f).aspectRatio(1f).clip(RoundedCornerShape(12.dp))
-                                .background(if (pilih) t.aksen else t.permukaanTinggi)
-                                .clickable(role = Role.RadioButton) { avatar = id }
-                                .semantics { selected = pilih; contentDescription = id },
-                            contentAlignment = Alignment.Center,
-                        ) { Teks(avatar(id), badan(22.sp)) }
+        if (akun != null) {
+            KartuPemain(akun, onAkun)
+        } else {
+            Kartu(Modifier.fillMaxWidth()) {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Isian(namaTamu, { namaTamu = it.take(Rules.NICKNAME_MAX_LENGTH) }, stringResource(R.string.nama_kamu), stringResource(R.string.nama_contoh))
+                    if (namaTamu.isNotEmpty() && !namaSah) {
+                        Teks(stringResource(if (NamaKasar.mengandung(namaTamu)) R.string.nama_kasar else R.string.nama_aturan), badan(14.sp), warna = t.peringatan)
                     }
+                    PilihAvatar(avatarTamu) { avatarTamu = it }
                 }
             }
         }
-        Tombol(stringResource(R.string.buat_room), { simpan(); ruang.buatRoom(nama.trim(), avatar) }, Modifier.fillMaxWidth(), ikon = Ikon.TAMBAH, besar = true, aktif = bisa)
+        Tombol(stringResource(R.string.cari_lawan), { simpan(); ruang.cariLawan(nama, avatar) }, Modifier.fillMaxWidth(), ikon = Ikon.GLOBE, besar = true, aktif = bisa)
+        Teks(stringResource(R.string.cari_lawan_ket), badan(14.sp), Modifier.fillMaxWidth(), warna = t.teksRedup, rata = TextAlign.Center)
+
+        JudulBagian(stringResource(R.string.main_teman))
         Kartu(Modifier.fillMaxWidth()) {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tombol(stringResource(R.string.buat_room), { simpan(); ruang.buatRoom(nama, avatar) }, Modifier.fillMaxWidth(), t.kedua, Color.White, Ikon.TAMBAH, aktif = bisa)
                 Isian(
                     kode, { baru -> kode = baru.uppercase().filter(Char::isLetterOrDigit).take(Rules.ROOM_CODE_LENGTH) },
-                    stringResource(R.string.kode_room), "ABC234", kode = true,
+                    stringResource(R.string.kode_room), "ABC234", JenisIsian.KODE,
                 )
-                Tombol(stringResource(R.string.gabung), { simpan(); ruang.gabung(kode, nama.trim(), avatar) }, Modifier.fillMaxWidth(), t.kedua, Color.White, aktif = bisa && kode.length == Rules.ROOM_CODE_LENGTH)
+                TombolLembut(stringResource(R.string.gabung), { simpan(); ruang.gabung(kode, nama, avatar) }, Modifier.fillMaxWidth(), aktif = bisa && kode.length == Rules.ROOM_CODE_LENGTH)
             }
         }
         JudulBagian(stringResource(R.string.lawan_bot))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             for ((tingkat, teks) in listOf("easy" to R.string.bot_santai, "medium" to R.string.bot_jago, "hard" to R.string.bot_sangar)) {
-                TombolLembut(stringResource(teks), { simpan(); ruang.lawanBot(nama.trim(), avatar, tingkat) }, Modifier.weight(1f), aktif = bisa, tepi = 6.dp)
+                TombolLembut(stringResource(teks), { simpan(); ruang.lawanBot(nama, avatar, tingkat) }, Modifier.weight(1f), aktif = bisa, tepi = 6.dp)
             }
         }
         Teks(stringResource(R.string.online_privasi), badan(13.sp), warna = t.teksRedup)
     }
 }
 
-/** Saringan nama paling dasar. Nama terlihat pemain lain, jadi tidak boleh sembarangan. */
-object NamaKasar {
-    private val daftar = listOf(
-        "anjing", "anjg", "ajg", "bangsat", "bgst", "babi", "kontol", "kntl", "memek", "mmk", "ngentot", "ngntt", "jancok", "jembut",
-        "pepek", "goblok", "tolol", "lonte", "pelacur", "perek", "bajingan", "asu ",
-        "fuck", "shit", "bitch", "cunt", "nigg", "faggot", "whore", "slut", "dick", "pussy", "rape", "nazi", "hitler",
-    )
+// ------------------------------------------------------------ cari lawan
 
-    fun mengandung(nama: String): Boolean {
-        val rapat = (nama.lowercase() + " ").map { ANGKA[it] ?: it }.joinToString("")
-        return daftar.any { it in rapat || it.trim() == rapat.trim() }
+/** Menunggu orang lain. Lamanya selalu terlihat: menunggu tanpa ujung itu yang bikin orang pergi. */
+@Composable
+private fun KartuCari(ruang: RuangOnline, a: Antrean) {
+    val t = LocalTema.current
+    var berlalu by remember(a) { mutableFloatStateOf(0f) }
+    LaunchedEffect(a) {
+        while (true) {
+            berlalu = (System.nanoTime() - ruang.antreanSejak) / 1e6f
+            delay(80)
+        }
     }
-
-    private val ANGKA = mapOf('0' to 'o', '1' to 'i', '3' to 'e', '4' to 'a', '5' to 's', '7' to 't')
+    val ketemu = a.players > 1
+    Kartu(Modifier.fillMaxWidth(), PaddingValues(20.dp)) {
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Piko(if (ketemu) Wajah.GIRANG else Wajah.KEDIP, 84.dp)
+            Teks(
+                if (ketemu) stringResource(R.string.lawan_ketemu, a.players) else stringResource(R.string.mencari_lawan),
+                judul(24.sp), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, rata = TextAlign.Center,
+            )
+            Teks(stringResource(if (ketemu) R.string.lawan_ketemu_isi else R.string.mencari_lawan_isi), badan(15.sp), warna = t.teksRedup, rata = TextAlign.Center)
+            BilahPixel((berlalu / a.startsInMs.coerceAtLeast(1)).coerceIn(0f, 1f), 18, if (ketemu) Color(0xFF63C74D) else t.aksen, Modifier.fillMaxWidth(), 14.dp)
+            TombolLembut(stringResource(R.string.batal), ruang::batalCari, Modifier.fillMaxWidth())
+        }
+    }
 }
 
+/** Beberapa detik antara lawan ketemu dan hitung mundur: siapa melawan siapa. */
 @Composable
-private fun Isian(nilai: String, onUbah: (String) -> Unit, label: String, contoh: String, kode: Boolean = false) {
+private fun Perkenalan(ruang: RuangOnline, room: KeadaanRoom) {
     val t = LocalTema.current
-    Column {
-        Teks(label, badan(14.sp, true), Modifier.padding(bottom = 6.dp), warna = t.teksRedup)
-        val gaya = judul(if (kode) 28.sp else 19.sp, warna = t.teks).copy(
-            letterSpacing = if (kode) 7.sp else 0.sp, textAlign = if (kode) TextAlign.Center else TextAlign.Start,
-        )
-        BasicTextField(
-            value = nilai, onValueChange = onUbah, singleLine = true, textStyle = gaya, cursorBrush = SolidColor(t.aksen),
-            keyboardOptions = KeyboardOptions(
-                capitalization = if (kode) KeyboardCapitalization.Characters else KeyboardCapitalization.Words,
-                autoCorrectEnabled = false, imeAction = ImeAction.Done,
-            ),
-            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-            decorationBox = { isi ->
-                Box(
-                    Modifier.clip(RoundedCornerShape(16.dp)).background(t.bibir).border(2.dp, t.permukaanTinggi, RoundedCornerShape(16.dp))
-                        .heightIn(min = 54.dp).padding(horizontal = 16.dp, vertical = 10.dp),
-                    contentAlignment = if (kode) Alignment.Center else Alignment.CenterStart,
-                ) {
-                    if (nilai.isEmpty()) Teks(contoh, gaya.copy(color = t.teksRedup.copy(alpha = 0.45f)), rata = gaya.textAlign)
-                    isi()
+    Column(
+        Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = 24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
+    ) {
+        Teks(stringResource(R.string.siap_siap), judul(32.sp, FontWeight.Bold), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, rata = TextAlign.Center)
+        Column(Modifier.widthIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            for (p in room.players.sortedByDescending { it.id == ruang.saya }) {
+                val aku = p.id == ruang.saya
+                val tinta = if (aku) t.aksenTeks else t.teks
+                Kartu(Modifier.fillMaxWidth(), PaddingValues(horizontal = 18.dp, vertical = 13.dp), if (aku) t.aksen else t.permukaan) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Teks(avatar(p.avatar), badan(34.sp))
+                        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                            Teks(p.nickname, judul(22.sp), warna = tinta, baris = 1)
+                            Teks(
+                                if (aku) stringResource(R.string.kamu) else if (p.bot != null) stringResource(R.string.bot_angka, stringResource(namaBot(p.bot))) else stringResource(R.string.lawanmu),
+                                badan(14.sp, true), warna = if (aku) tinta.copy(alpha = 0.8f) else t.teksRedup,
+                            )
+                        }
+                    }
                 }
-            },
-        )
+            }
+        }
+        val s = room.settings
+        Teks(stringResource(R.string.aturan_cepat, s.targetScore, "%d:%02d".format(s.timeLimitSec / 60, s.timeLimitSec % 60)), badan(16.sp, true), warna = t.teksRedup, rata = TextAlign.Center)
     }
 }
 
@@ -688,7 +713,12 @@ private fun KartuHasilMatch(ruang: RuangOnline, h: HasilMatch) {
                 }
             }
             ruang.hasilRonde?.let { Teks("+${it.xpRonde + it.xpMisi} XP", judul(17.sp), warna = if (t.terang) Color(0xFF147A51) else Color(0xFF8CE99A)) }
-            Tombol(stringResource(R.string.kembali_lobby), ruang::kembaliKeLobby, Modifier.fillMaxWidth(), ikon = Ikon.ULANG, besar = true)
+            if (ruang.room?.quickMatch == true) {
+                Tombol(stringResource(R.string.cari_lagi), ruang::cariLagi, Modifier.fillMaxWidth(), ikon = Ikon.GLOBE, besar = true)
+                TombolLembut(stringResource(R.string.selesai), ruang::keluarRoom, Modifier.fillMaxWidth())
+            } else {
+                Tombol(stringResource(R.string.kembali_lobby), ruang::kembaliKeLobby, Modifier.fillMaxWidth(), ikon = Ikon.ULANG, besar = true)
+            }
         }
     }
 }

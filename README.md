@@ -35,6 +35,8 @@ Next.js + Phaser (Vercel) · Node + Socket.IO (Render/Fly.io) · PostgreSQL + Pr
 ```
 apps/web/          Next.js + Phaser — landing page & solo mode
 apps/game-server/  Socket.IO game server — room, lobby, match otoritatif
+apps/accounts/     Akun pemain & papan peringkat aplikasi Android (Supabase Edge Function)
+apps/android/      Aplikasi Android native (Kotlin + Compose)
 packages/shared/   Tipe, konstanta balancing, engine aturan main
 packages/db/       Prisma + PostgreSQL — riwayat match & akun (OPSIONAL)
 docs/              Blueprint & planning

@@ -42,6 +42,7 @@ android {
         targetSdk = 36
         versionCode = providers.gradleProperty("pmVersionCode").get().toInt()
         versionName = providers.gradleProperty("pmVersionName").get()
+        buildConfigField("String", "AKUN", "\"${providers.gradleProperty("pmAkun").get()}\"")
         buildConfigField("String", "SERVER", "\"${providers.gradleProperty("pmServer").get()}\"")
         iklan(iklanContohApp, iklanContohBanner)
         // Toko bohongan: tombol beli langsung berhasil dan tidak ada uang yang
@@ -112,7 +113,7 @@ android {
                 it.maxHeapSize = "2g"
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
-                for (nama in listOf("pm.server", "pm.toko", "robolectric.dependency.repo.url", "robolectric.dependency.repo.id")) {
+                for (nama in listOf("pm.server", "pm.toko", "pm.tulis", "robolectric.dependency.repo.url", "robolectric.dependency.repo.id")) {
                     providers.systemProperty(nama).orNull?.let { nilai -> it.systemProperty(nama, nilai) }
                 }
             }

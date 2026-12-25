@@ -41,9 +41,14 @@ data class KeadaanRoom(
     val players: List<Pemain>,
     val settings: SetelanRoom,
     val status: String,
+    /** Room hasil "cari lawan": tidak ada lobby, match-nya mulai sendiri. */
+    val quickMatch: Boolean = false,
 )
 
 @Serializable data class Masuk(val roomCode: String, val playerId: String, val roomState: KeadaanRoom, val sessionKey: String)
+
+/** Keadaan antrean cari lawan. */
+@Serializable data class Antrean(val players: Int = 1, val startsInMs: Long = 0)
 
 @Serializable data class SelKirim(val row: Int, val col: Int) { fun ke() = Cell(row, col) }
 

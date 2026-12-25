@@ -75,6 +75,9 @@ enum class Tema(
     ),
 }
 
+/** Warna tulisan untuk kesalahan isian; terbaca di semua tema. */
+val Tema.peringatan: Color get() = if (terang) Color(0xFFB3202B) else Color(0xFFFF9AA2)
+
 val LocalTema = staticCompositionLocalOf { Tema.NILA }
 
 val Fredoka = FontFamily(

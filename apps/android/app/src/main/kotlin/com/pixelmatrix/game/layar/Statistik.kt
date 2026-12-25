@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixelmatrix.game.LocalAlat
 import com.pixelmatrix.game.R
+import com.pixelmatrix.game.akun.KartuPemain
 import com.pixelmatrix.game.data.Mode
 import com.pixelmatrix.game.data.Pencatat
 import com.pixelmatrix.game.data.hariIni
@@ -33,6 +34,7 @@ import com.pixelmatrix.game.komponen.JudulBagian
 import com.pixelmatrix.game.komponen.Kartu
 import com.pixelmatrix.game.komponen.Piko
 import com.pixelmatrix.game.komponen.Teks
+import com.pixelmatrix.game.komponen.TombolLembut
 import com.pixelmatrix.game.tema.LocalTema
 import com.pixelmatrix.game.tema.badan
 import com.pixelmatrix.game.tema.judul
@@ -40,11 +42,15 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 
 @Composable
-fun LayarStatistik(onKembali: () -> Unit) {
-    val p = LocalAlat.current.gudang.progres
+fun LayarStatistik(onAkun: () -> Unit = {}, onKembali: () -> Unit) {
+    val alat = LocalAlat.current
+    val p = alat.gudang.progres
     val t = LocalTema.current
     val s = p.statistik
     Halaman(stringResource(R.string.statistik), onKembali) {
+        val pemain = alat.akun.pemain
+        if (pemain != null) KartuPemain(pemain, onAkun)
+        else TombolLembut(stringResource(R.string.akun_buat), onAkun, Modifier.fillMaxWidth(), Ikon.PIALA)
         if (s.ronde == 0) {
             Column(Modifier.fillMaxWidth().padding(top = 60.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Piko(Wajah.KEDIP, 96.dp)

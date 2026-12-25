@@ -37,6 +37,8 @@ fun ComposeContentTestRule.potret(nama: String, alat: Alat, ms: Long = 1500, ten
     onRoot().captureRoboImage("build/potret/$nama.png")
 }
 
+fun ComposeContentTestRule.potretSaja(nama: String) { onRoot().captureRoboImage("build/potret/$nama.png") }
+
 /** Pemain bohongan yang lumayan jago: mengetuk pixel target tiap [jeda] ms. */
 fun SesiSolo.mainkan(detik: Float, jeda: Float = 380f, sampai: (SesiSolo) -> Boolean = { false }) {
     var t = 0f

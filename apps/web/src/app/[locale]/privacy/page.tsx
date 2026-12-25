@@ -10,8 +10,8 @@ import { Link } from '@/i18n/navigation';
  * aplikasi yang URL kebijakan privasinya tidak bisa diakses, dan URL inilah
  * yang dimasukkan ke Play Console.
  *
- * Isinya ditulis dari apa yang BENAR-BENAR disimpan: skema Prisma di
- * `packages/db` dan izin yang benar-benar ada di AndroidManifest, bukan dari
+ * Isinya ditulis dari apa yang BENAR-BENAR disimpan: skema di
+ * `apps/accounts/schema.sql` dan izin yang benar-benar ada di AndroidManifest, bukan dari
  * templat kebijakan yang menyebut hal-hal yang tidak dilakukan aplikasi ini.
  * Kebijakan yang mengaku mengumpulkan lebih banyak dari kenyataan sama
  * menyesatkannya dengan yang mengaku lebih sedikit.
@@ -111,6 +111,9 @@ function Privacy() {
       <section className="card">
         <h2 className="card__title">{t('deleteTitle')}</h2>
         <p className="hint">{t('delete')}</p>
+        <Link className="btn btn--block" href="/delete-account">
+          {t('deleteButton')}
+        </Link>
       </section>
 
       <section className="card">

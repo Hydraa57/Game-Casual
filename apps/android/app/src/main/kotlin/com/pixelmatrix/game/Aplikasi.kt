@@ -13,9 +13,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import com.pixelmatrix.game.akun.LayarAkun
+import com.pixelmatrix.game.akun.LayarPeringkat
 import com.pixelmatrix.game.data.Mode
 import com.pixelmatrix.game.duel.LayarDuel
 import com.pixelmatrix.game.komponen.LatarMatriks
@@ -33,7 +37,7 @@ import com.pixelmatrix.game.suara.Suasana
 import com.pixelmatrix.game.tema.LocalTema
 
 enum class Rute {
-    BERANDA, KLASIK, HARIAN, KILAT, DUEL, ONLINE, MISI, KOLEKSI, STATISTIK, PENGATURAN, CARA_MAIN, TENTANG, DUKUNG;
+    BERANDA, KLASIK, HARIAN, KILAT, DUEL, ONLINE, MISI, KOLEKSI, STATISTIK, PENGATURAN, AKUN, PERINGKAT, CARA_MAIN, TENTANG, DUKUNG;
 
     /** Layar bermain mengurus musik dan tombol kembalinya sendiri. */
     val bermain: Boolean get() = this == KLASIK || this == HARIAN || this == KILAT || this == DUEL || this == ONLINE
@@ -57,6 +61,13 @@ fun Aplikasi(alat: Alat, tujuanAwal: Rute? = null, onTujuanDipakai: () -> Unit =
         if (tujuanAwal != null) { keBeranda(); buka(tujuanAwal); onTujuanDipakai() }
     }
 
+    var papanAwal by rememberSaveable { mutableStateOf(Mode.KLASIK) }
+    fun peringkat(m: Mode) { papanAwal = m; keBeranda(); buka(Rute.PERINGKAT) }
+    fun main(m: Mode) {
+        keBeranda()
+        buka(when (m) { Mode.HARIAN -> Rute.HARIAN; Mode.KILAT -> Rute.KILAT; Mode.ONLINE -> Rute.ONLINE; else -> Rute.KLASIK })
+    }
+
     val rute = tumpukan.last()
     LaunchedEffect(rute) { if (!rute.bermain) { alat.suara.redam(false); alat.suara.irama(0, 0.0); alat.suara.suasana(Suasana.MENU) } }
 
@@ -72,16 +83,19 @@ fun Aplikasi(alat: Alat, tujuanAwal: Rute? = null, onTujuanDipakai: () -> Unit =
                 label = "rute",
             ) { r ->
                 when (r) {
-                    Rute.BERANDA -> LayarBeranda(::buka)
-                    Rute.KLASIK -> LayarSolo(Mode.KLASIK, ::keBeranda)
-                    Rute.HARIAN -> LayarSolo(Mode.HARIAN, ::keBeranda)
-                    Rute.KILAT -> LayarSolo(Mode.KILAT, ::keBeranda)
+                    Rute.BERANDA -> LayarBeranda { if (it == Rute.PERINGKAT) peringkat(papanAwal) else buka(it) }
+                    Rute.KLASIK -> LayarSolo(Mode.KLASIK, ::keBeranda) { peringkat(Mode.KLASIK) }
+                    Rute.HARIAN -> LayarSolo(Mode.HARIAN, ::keBeranda) { peringkat(Mode.HARIAN) }
+                    Rute.KILAT -> LayarSolo(Mode.KILAT, ::keBeranda) { peringkat(Mode.KILAT) }
                     Rute.DUEL -> LayarDuel(::keBeranda)
-                    Rute.ONLINE -> LayarOnline(::keBeranda, { keBeranda(); buka(Rute.KILAT) })
+                    Rute.ONLINE -> LayarOnline(::keBeranda, { keBeranda(); buka(Rute.KILAT) }, { keBeranda(); buka(Rute.AKUN) })
                     Rute.MISI -> LayarMisi(::kembali)
                     Rute.KOLEKSI -> LayarKoleksi({ buka(Rute.DUKUNG) }, ::kembali)
-                    Rute.STATISTIK -> LayarStatistik(::kembali)
+                    Rute.STATISTIK -> LayarStatistik({ buka(Rute.AKUN) }, ::kembali)
                     Rute.PENGATURAN -> LayarPengaturan(::kembali, ::buka, onGantiBahasa)
+                    // Yang datang dari papan peringkat dikembalikan ke sana begitu akunnya jadi.
+                    Rute.AKUN -> LayarAkun(::kembali) { if (tumpukan.getOrNull(tumpukan.lastIndex - 1) == Rute.PERINGKAT) kembali() }
+                    Rute.PERINGKAT -> LayarPeringkat(papanAwal, ::kembali, { buka(Rute.AKUN) }, ::main)
                     Rute.CARA_MAIN -> LayarCaraMain(::kembali)
                     Rute.TENTANG -> LayarTentang(::kembali)
                     Rute.DUKUNG -> LayarDukung(::kembali)

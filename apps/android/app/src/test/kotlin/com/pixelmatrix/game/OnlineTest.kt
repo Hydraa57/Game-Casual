@@ -176,4 +176,59 @@ class OnlineTest {
         a.tambahBot("hard"); assertTrue(j.putar(5.0) { a.room!!.players.size == 3 })
         aturan.potret("online-lobby", alat, 900) { LayarOnline({}, ruangAwal = a) }
     }
+
+    @Test
+    fun `cari lawan mempertemukan dua orang asing tanpa lobby`() {
+        assumeTrue("butuh -Dpm.server", server.isNotEmpty())
+        val j = Jalur()
+        val a = masuk(j, "a")
+        val b = masuk(j, "b")
+        a.cariLawan("Bimo", "fox")
+        assertTrue(j.putar(5.0) { a.antrean != null })
+        b.cariLawan("Bimo", "cat")
+        assertTrue(j.putar(5.0) { a.antrean?.players == 2 && b.antrean?.players == 2 })
+        assertTrue(j.putar(10.0) { a.room != null && b.room != null })
+        assertEquals(a.room!!.roomCode, b.room!!.roomCode)
+        assertTrue(a.room!!.quickMatch)
+        assertEquals(setOf("Bimo", "Bimo 2"), a.room!!.players.map { it.nickname }.toSet())
+        assertEquals(null, a.antrean)
+
+        val jempol = listOf(Jempol(a, 260), Jempol(b, 420))
+        assertTrue("match-nya mulai sendiri", j.putar(10.0) { a.match != null && b.match != null })
+        assertTrue("match-nya selesai", j.putar(200.0, { a.maju(8f); b.maju(8f); jempol.forEach(Jempol::tekan) }) { a.hasil != null && b.hasil != null })
+
+        // Salah satu mencari lagi; yang lain tidak ikut terseret.
+        a.cariLagi()
+        assertTrue(j.putar(5.0) { a.antrean != null })
+        assertEquals(null, a.hasil)
+        assertNotNull(b.hasil)
+        a.batalCari()
+        assertTrue(j.putar(1.0) { a.antrean == null })
+        a.cariLawan("Bimo", "fox")
+        assertTrue("bisa mencari lagi setelah batal", j.putar(5.0) { a.antrean != null })
+        a.tutup(); b.tutup()
+    }
+
+    @Test
+    fun `cari lawan saat sepi, lalu bot yang datang`() {
+        assumeTrue("butuh -Dpm.server", server.isNotEmpty())
+        val j = Jalur()
+        val a = masuk(j, "a")
+        aturan.potret("online-pintu", alat, 900) { LayarOnline({}, ruangAwal = a) }
+        a.cariLawan("Bimo", "fox")
+        assertTrue(j.putar(5.0) { a.antrean != null })
+        j.putar(4.0) { false }
+        aturan.mainClock.advanceTimeBy(700)
+        aturan.potretSaja("online-cari")
+        assertTrue(j.putar(15.0) { a.room != null })
+        aturan.mainClock.advanceTimeBy(700)
+        aturan.potretSaja("online-kenalan")
+        assertEquals(1, a.room!!.players.count { it.bot != null })
+        val jempol = Jempol(a, 260)
+        assertTrue(j.putar(10.0) { a.match != null })
+        assertTrue(j.putar(200.0, { a.maju(8f); jempol.tekan() }) { a.hasil != null })
+        aturan.mainClock.advanceTimeBy(1200)
+        aturan.potretSaja("online-hasil-cari")
+        a.tutup()
+    }
 }

@@ -25,7 +25,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.pixelmatrix.game.LocalAlat
 import com.pixelmatrix.game.R
+import com.pixelmatrix.game.akun.Posisi
 import com.pixelmatrix.game.data.HasilRonde
+import com.pixelmatrix.game.data.Mode
 import com.pixelmatrix.game.data.Pangkat
 import com.pixelmatrix.game.gambar.Ikon
 import com.pixelmatrix.game.gambar.PolaPixel
@@ -34,6 +36,7 @@ import com.pixelmatrix.game.komponen.BilahPixel
 import com.pixelmatrix.game.komponen.IkonPixel
 import com.pixelmatrix.game.komponen.Kartu
 import com.pixelmatrix.game.komponen.Piko
+import com.pixelmatrix.game.komponen.Tekan
 import com.pixelmatrix.game.komponen.Teks
 import com.pixelmatrix.game.komponen.Tombol
 import com.pixelmatrix.game.komponen.TombolLembut
@@ -48,7 +51,7 @@ import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
-internal fun KartuHasil(h: HasilRonde, sesi: SesiSolo, onKeluar: () -> Unit) {
+internal fun KartuHasil(h: HasilRonde, sesi: SesiSolo, onKeluar: () -> Unit, onPeringkat: () -> Unit) {
     val t = LocalTema.current
     val konteks = LocalContext.current
     val r = h.ronde
@@ -58,6 +61,8 @@ internal fun KartuHasil(h: HasilRonde, sesi: SesiSolo, onKeluar: () -> Unit) {
             Teks(stringResource(if (h.rekorBaru) R.string.rekor_baru else namaMode(r.mode)), judul(22.sp), warna = if (h.rekorBaru && !t.terang) Color(0xFFFFD23F) else t.teks)
             SkorNaik(r.skor)
             if (!h.rekorBaru && h.rekorLama > 0) Teks(stringResource(R.string.rekor_angka, h.rekorLama), badan(15.sp, true), warna = t.teksRedup)
+
+            BarisPosisi(r.mode, onPeringkat)
 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                 Angka("${r.level}", stringResource(R.string.level))
@@ -80,6 +85,25 @@ internal fun KartuHasil(h: HasilRonde, sesi: SesiSolo, onKeluar: () -> Unit) {
                 TombolLembut(stringResource(R.string.bagikan), { bagikanSkor(konteks, r, h.rekorBaru) }, Modifier.weight(1f), Ikon.BAGIKAN)
                 TombolLembut(stringResource(R.string.beranda), onKeluar, Modifier.weight(1f))
             }
+        }
+    }
+}
+
+/** Tempat ronde ini di papan peringkat minggu ini, dan jalan ke papannya. */
+@Composable
+private fun BarisPosisi(mode: Mode, onKetuk: () -> Unit) {
+    val t = LocalTema.current
+    val teks = when (val p = LocalAlat.current.akun.posisi ?: return) {
+        Posisi.TanpaAkun -> stringResource(R.string.posisi_tanpa_akun)
+        Posisi.Menghitung -> stringResource(R.string.posisi_menghitung)
+        Posisi.Nanti -> stringResource(R.string.posisi_nanti)
+        is Posisi.Dapat -> stringResource(if (mode == Mode.HARIAN) R.string.posisi_hari_ini else R.string.posisi_minggu_ini, p.peringkat)
+    }
+    Tekan(onKetuk, Modifier.fillMaxWidth(), t.permukaanTinggi, t.bibir, 16.dp, 4.dp) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            IkonPixel(Ikon.PIALA, t.aksen, 22.dp)
+            Teks(teks, judul(16.sp), Modifier.weight(1f).padding(horizontal = 12.dp))
+            IkonPixel(Ikon.KANAN, t.teksRedup, 16.dp)
         }
     }
 }

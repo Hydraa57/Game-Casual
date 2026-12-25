@@ -26,7 +26,14 @@ MODE MAIN
 • Harian: 90 detik di papan yang sama untuk semua orang, ganti tiap hari
 • Kilat 60: enam puluh detik, tanpa nyawa, kejar skor
 • Duel 1 HP: dua orang, dua papan, satu layar
-• Main bareng: 2 sampai 8 pemain online di papan yang sama, bisa beregu, bisa ditambah bot
+• Cari lawan: langsung dipertemukan sama pemain lain yang sedang online, dan lawan bot kalau lagi sepi
+• Main bareng: buat room buat 2 sampai 8 teman, bisa beregu, bisa ditambah bot
+
+REBUT NOMOR 1
+• Papan peringkat Klasik dan Kilat, mingguan dan sepanjang masa
+• Papan Harian yang mulai dari nol tiap hari
+• Peringkat menang online lawan pemain sungguhan
+• Skor dihitung ulang di server, jadi yang curang tidak masuk
 
 YANG BISA KAMU KUMPULKAN
 • 5 bentuk pixel: Permen, Retro, Kristal, Kelereng, Neon
@@ -43,11 +50,11 @@ NYAMAN DIMAINKAN
 • Ada setelan untuk mengurangi gerakan di layar
 • Bahasa Indonesia dan Inggris
 
-Gratis dan tanpa daftar akun. Ada iklan kecil di beranda dan layar hasil, bisa dihilangkan dengan mendukung developer. Skin spesial cuma mengubah tampilan, jadi tidak bikin siapa pun lebih gampang menang.
+Gratis. Akun cuma perlu kalau mau masuk papan peringkat: cukup nama, tanpa email dan nomor HP. Ada iklan kecil di beranda dan layar hasil, bisa dihilangkan dengan mendukung developer. Skin spesial cuma mengubah tampilan, jadi tidak bikin siapa pun lebih gampang menang.
 ```
 
 ## Yang baru di versi ini (maks 500)
 
 ```
-Skin baru: Donat, Batik, Planet, dan Sultan. Ada juga banner kecil di beranda dan layar hasil, bisa dihilangkan dengan mendukung developer.
+Papan peringkat! Buat akun cukup pakai nama, lalu rebut nomor 1 di Klasik, Harian, Kilat, dan online. Tombol Cari lawan mempertemukanmu sama pemain lain yang sedang online, dan bot kalau lagi sepi. Skin baru: Donat, Batik, Planet, dan Sultan. Ada juga banner kecil di beranda dan layar hasil, bisa dihilangkan dengan mendukung developer.
 ```

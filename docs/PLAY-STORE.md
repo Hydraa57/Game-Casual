@@ -119,7 +119,7 @@ bahasa kasar: tidak. Pemain bisa berinteraksi: **tidak**, karena aplikasi ini
 tidak punya chat atau cara lain untuk saling berkirim isi. Yang terlihat pemain
 lain hanya nickname, dan nickname kasar ditolak di layar main bareng.
 
-## Yang berubah di 1.2.0 (iklan dan pembelian)
+## Yang berubah di 1.2.0 (akun, iklan, dan pembelian)
 
 Isian di atas berlaku untuk 1.1.0. Begitu 1.2.0 diunggah, semua ini diganti di
 pengiriman yang sama. Isian yang tidak cocok dengan aplikasinya bisa membuat
@@ -129,17 +129,32 @@ rilisnya ditolak.
 |---|---|
 | Ads | **Ya** |
 | Advertising ID | **Ya**: Advertising or marketing, Analytics, Fraud prevention |
-| Content rating | Isi ulang: ada pembelian barang digital, tidak ada barang acak |
+| Content rating | Isi ulang: ada pembelian barang digital, tidak ada barang acak. Pemain dipertemukan dengan orang asing, tapi tidak bisa saling berkirim teks, suara, atau gambar |
+| Data safety → Cara membuat akun | **Nama pengguna dan sandi** |
+| Data safety → URL hapus akun | `https://game-casual-web.vercel.app/id/delete-account` |
+| Data safety → Name, User IDs | Dikumpulkan, opsional: App functionality, Account management |
+| Data safety → App activity (Other actions) | Dikumpulkan, opsional: App functionality, Fraud prevention (catatan ketukan untuk menghitung ulang skor) |
+| Data safety → Diproses sementara? | Tidak. Skor disimpan sampai akunnya dihapus |
 | Data safety → Approximate location | Dikumpulkan dan dibagikan (perkiraan dari alamat IP) |
 | Data safety → App interactions | Dikumpulkan dan dibagikan |
 | Data safety → Crash logs, Diagnostics | Dikumpulkan dan dibagikan |
 | Data safety → Device or other IDs | Dikumpulkan dan dibagikan |
 | Listing | Salin ulang dari `toko/listing-id.md` dan `listing-en.md` |
-| Privacy policy | Tayangkan versi yang menyebut iklan (cabang 1.2.0) |
+| Privacy policy | Alamatnya tetap; isinya sudah menyebut akun, iklan, dan pembelian mulai 1.2.0 |
 
 Empat jenis data itu dikumpulkan pustaka AdMob dengan sendirinya, untuk iklan,
 analitik, dan pencegahan penipuan
 ([daftarnya](https://developers.google.com/admob/android/next-gen/privacy/play-data-disclosure)).
+
+### Akun dan papan peringkat
+
+Layanannya di `apps/accounts` (Supabase, Singapura). Yang diminta Google untuk
+aplikasi berakun, dan tempat jawabannya:
+
+- Hapus akun dari dalam aplikasi: Pengaturan → Akun → Hapus akun.
+- Hapus akun dari luar aplikasi: halaman `/delete-account`.
+- Nama yang terlihat orang lain disaring saat dibuat, dan bisa dilaporkan dengan
+  mengetuk barisnya di papan peringkat. Laporannya di tabel `game.name_reports`.
 
 ### Produk sekali beli
 
