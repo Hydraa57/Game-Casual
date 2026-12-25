@@ -50,11 +50,11 @@ EASY TO LIVE WITH
 • A setting to reduce motion on screen
 • English and Indonesian
 
-Free. You only need an account to join the leaderboards, and it takes just a name, no email or phone number. Everything is earned by playing, so nobody can pay to win.
+Free, with a small ad banner on the home and results screens, never in the middle of a game. You only need an account to join the leaderboards, and it takes just a name, no email or phone number. Everything is earned by playing, so nobody can pay to win.
 ```
 
 ## What's new (max 500)
 
 ```
-Chat in the lobby before the match starts. While you play together, you can now see everyone's ping, and who is lagging, AFK, offline, or out.
+Chat in the lobby before the match starts. While you play together, you can now see everyone's ping, and who is lagging, AFK, offline, or out. There is now a small ad banner on the home and results screens.
 ```

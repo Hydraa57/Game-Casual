@@ -144,7 +144,7 @@ aplikasi berakun, dan tempat jawabannya:
 - Nama yang terlihat orang lain disaring saat dibuat, dan bisa dilaporkan dengan
   mengetuk barisnya di papan peringkat. Laporannya di tabel `game.name_reports`.
 
-## Yang berubah di 1.3.0 (chat lobby)
+## Yang berubah di 1.3.0 (chat lobby dan iklan)
 
 Dikirim bersama AAB-nya. Teks dan halaman privasinya sudah harus tayang sebelum
 ditinjau.
@@ -153,6 +153,7 @@ ditinjau.
 |---|---|
 | Content rating | Isi ulang: pemain bisa saling berkirim teks. Hanya di room yang dimasuki lewat kode, ada saringan kata, bisukan, dan laporkan |
 | Data safety → Messages → Other in-app messages | Dikumpulkan, opsional, App functionality. Tidak ephemeral: hidup selama room-nya ada, dan yang dilaporkan disimpan 90 hari |
+| Ads, Advertising ID, dan data yang dikumpulkan AdMob | Lihat tabel iklan di bawah |
 | Listing | Salin ulang dari `toko/listing-id.md` dan `listing-en.md` |
 
 Aturan konten buatan pengguna, dan tempat jawabannya:
@@ -163,9 +164,10 @@ Aturan konten buatan pengguna, dan tempat jawabannya:
 - Orang asing dari "Cari lawan" tidak bisa saling berkirim teks; servernya yang
   menolak, bukan cuma tombolnya yang tidak ada.
 
-## Kalau iklan dan toko dinyalakan
+## Iklan (sejak 1.3.0) dan toko (belum)
 
-Diganti di pengiriman yang sama dengan versi pertama yang memakainya.
+Baris iklan berlaku sejak 1.3.0. Pembelian barang digital dan skin spesial baru
+dijawab di pengiriman yang sama dengan versi pertama yang menjualnya.
 
 | Bagian | Jawaban baru |
 |---|---|

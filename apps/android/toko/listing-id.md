@@ -50,11 +50,11 @@ NYAMAN DIMAINKAN
 • Ada setelan untuk mengurangi gerakan di layar
 • Bahasa Indonesia dan Inggris
 
-Gratis. Akun cuma perlu kalau mau masuk papan peringkat: cukup nama, tanpa email dan nomor HP. Semuanya didapat dengan bermain, jadi tidak ada yang lebih gampang menang karena bayar.
+Gratis, dengan banner iklan kecil di beranda dan layar hasil, bukan di tengah permainan. Akun cuma perlu kalau mau masuk papan peringkat: cukup nama, tanpa email dan nomor HP. Semuanya didapat dengan bermain, jadi tidak ada yang lebih gampang menang karena bayar.
 ```
 
 ## Yang baru di versi ini (maks 500)
 
 ```
-Ngobrol dulu di lobby sebelum match mulai. Selama main bareng, ping tiap pemain sekarang kelihatan, dan ada tanda kalau dia lagi lag, AFK, putus, atau sudah mati.
+Ngobrol dulu di lobby sebelum match mulai. Selama main bareng, ping tiap pemain sekarang kelihatan, dan ada tanda kalau dia lagi lag, AFK, putus, atau sudah mati. Sekarang ada banner iklan kecil di beranda dan layar hasil.
 ```
