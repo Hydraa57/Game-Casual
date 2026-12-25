@@ -1,11 +1,17 @@
 package com.pixelmatrix.game
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import com.pixelmatrix.game.toko.TokoUji
+import com.pixelmatrix.game.toko.Produk
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pixelmatrix.game.online.Kabar
+import com.pixelmatrix.game.emot.Emot
+import com.pixelmatrix.game.emot.PilihanEmot
+import com.pixelmatrix.game.emot.SuaraMuka
 import com.pixelmatrix.game.online.LayarOnline
 import com.pixelmatrix.game.online.RuangOnline
 import com.pixelmatrix.game.online.Sambungan
@@ -20,6 +26,7 @@ import java.util.concurrent.LinkedBlockingQueue
 import kotlin.concurrent.thread
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Assume.assumeTrue
@@ -197,6 +204,60 @@ class KabarTest {
         a.tutup(); b.tutup(); c.tutup()
     }
 
+    @Test
+    fun `emot dan muka sendiri sampai ke teman seroom`() {
+        val toko = alat.toko as TokoUji
+        toko.beli(Produk.EMOT_WAJAH)
+        alat.emot.simpan(mukaUji("4-panjang").bersuara(SuaraMuka.CEWEK))
+        alat.emot.pasangWajah()
+        try {
+            val j = Jalur()
+            val a = masuk(j)
+            val b = masuk(j)
+            a.buatRoom("Bimo", "fox", SetelanRoom(4, 1000, 90))
+            assertTrue(j.putar(5.0) { a.room != null })
+            j.putar(0.3) { false }
+            b.gabung(a.room!!.roomCode, "Naya", "cat")
+            assertTrue("yang baru masuk langsung dapat muka yang sudah ada", j.putar(5.0) { b.wajahTeman[a.saya] == alat.emot.muka })
+            assertTrue("yang sudah di dalam dikabari", j.putar(5.0) { a.wajahTeman[b.saya] == alat.emot.muka })
+            assertEquals(null, a.wajahTeman[a.saya])
+
+            var terlapor: Boolean? = null
+            a.laporkanWajah(b.saya!!) { terlapor = it }
+            // Server lokal tidak punya tempat menyimpan laporan, jadi jawabannya "gagal"; yang
+            // berhasil dites di sisi server. Di sini cukup: tombolnya selalu dapat jawaban.
+            assertTrue("laporannya dijawab", j.putar(10.0) { terlapor != null })
+
+            a.kirimEmot(PilihanEmot(Emot.LEDEK, true))
+            assertFalse("di lobby belum ada emot", j.putar(0.6) { b.emot.isNotEmpty() })
+            b.siap(true)
+            j.putar(1.0) { a.room!!.players.count { it.isReady } == 1 }
+            a.mulai()
+            assertTrue(j.putar(12.0) { a.pixels.isNotEmpty() && b.match != null })
+            a.kirimEmot(PilihanEmot(Emot.LEDEK, true))
+            assertTrue("di tengah match sampai ke dua-duanya", j.putar(3.0) { b.emot[a.saya]?.muka == alat.emot.muka && a.emot[a.saya]?.muka != null })
+            assertEquals("emotku di kanan, emot lawan dari kiri", 3 to 0, a.emot[a.saya]!!.tempat to b.emot[a.saya]!!.tempat)
+
+            a.bisukan(b.saya!!, "Naya")
+            b.kirimEmot(PilihanEmot(Emot.NGAMUK, true))
+            assertTrue(j.putar(3.0) { b.emot[b.saya] != null })
+            assertFalse("yang dibisukan tidak muncul lagi", j.putar(0.5) { b.saya in a.emot })
+            alat.gudang.ubahSetelan { it.copy(emotLawan = false) }
+            b.emot.clear()
+            j.putar(2.1) { false }
+            a.kirimEmot(PilihanEmot(Emot.API))
+            assertTrue("emot sendiri tetap terlihat", j.putar(3.0) { a.emot[a.saya]?.emot == Emot.API })
+            assertFalse("emot orang lain dimatikan di setelan", j.putar(0.5) { a.saya in b.emot })
+
+            b.keluarRoom()
+            assertTrue("mukanya ikut hilang", j.putar(5.0) { a.wajahTeman.isEmpty() })
+            a.tutup(); b.tutup()
+        } finally {
+            alat.gudang.ubahSetelan { it.copy(emotLawan = true, emot = emptyList()) }
+            toko.kosongkan(); alat.emot.hapus()
+        }
+    }
+
     // ------------------------------------------------------------ tampilan
 
     private data class Orang(val nama: String, val avatar: String, val skor: Int, val ping: Int? = 40, val kabar: String = "ok", val tim: String? = null, val beku: Int = 0, val mati: Boolean = false, val putus: Boolean = false, val bot: Boolean = false)
@@ -239,13 +300,38 @@ class KabarTest {
         }
     }
 
-    private fun potret(nama: String, orang: List<Orang>, tema: Tema = Tema.NILA, lobby: Boolean = false, chat: Boolean = false) {
+    private fun potret(nama: String, orang: List<Orang>, tema: Tema = Tema.NILA, lobby: Boolean = false, chat: Boolean = false, emot: List<Triple<String, Emot, String?>> = emptyList(), hasil: Boolean = false, sesudah: () -> Unit = {}) {
         val j = Jalur()
         alat.gudang.ubahSetelan { it.copy(tema = tema) }
         val r = adegan(j, orang, lobby)
         if (chat) obrolan(r)
-        aturan.potret(nama, alat, 1200, !lobby) { LayarOnline({}, ruangAwal = r) }
+        fun kirim(nama: String, isi: String) = r.kejadian(nama, Json.parseToJsonElement(isi), null)
+        for ((siapa, _, muka) in emot) if (muka != null) kirim("player:face", """{"playerId":"$siapa","face":"${mukaUji(muka).teks()}"}""")
+        aturan.potret("$nama-awal", alat, 1200, !lobby) { LayarOnline({}, ruangAwal = r) }
+        if (hasil) {
+            val urut = orang.sortedByDescending { it.skor }.mapIndexed { i, o -> """{"playerId":"${o.nama}","nickname":"${o.nama}","avatar":"${o.avatar}","score":${o.skor},"rank":${i + 1},"accuracy":0.9,"bestCombo":12,"eliminated":false}""" }
+            kirim("game:ended", """{"ranking":$urut,"teams":[],"reason":"timeUp","durationMs":180000}""")
+            aturan.mainClock.advanceTimeBy(900)
+        }
+        for ((siapa, e, muka) in emot) if (!lobby) kirim("match:emote", """{"playerId":"$siapa","emote":"${e.id}","face":${muka != null}}""")
+        aturan.mainClock.advanceTimeBy(820)
+        aturan.potretSaja(nama)
+        sesudah()
         r.tutup()
+    }
+
+    private val emotBerempat = listOf(Triple("Naya", Emot.LEDEK, "2-hijab"), Triple("Raka", Emot.NGAKAK, "1-pendek"), Triple("Bimo", Emot.JEMPOL, null))
+    @Test fun gambarEmotMatch() = potret("emot-match", berempat.take(3), emot = emotBerempat)
+    @Test @Config(qualifiers = HP_KECIL) fun gambarEmotMatchKecil() = potret("emot-match-kecil", berdelapan, emot = emotBerempat + Triple("Bot 1", Emot.BADUT, null)) {
+        aturan.onNodeWithContentDescription("Buka emot").performClick()
+        aturan.mainClock.advanceTimeBy(500)
+        aturan.potretSaja("emot-match-kecil-buka")
+    }
+    @Test fun gambarEmotHasil() = potret("emot-hasil", berempat, Tema.KREM, emot = emotBerempat, hasil = true)
+    @Test fun gambarWajahLobby() = potret("emot-lobby", berempat.take(3), lobby = true, emot = emotBerempat.take(2)) {
+        aturan.onNodeWithContentDescription("Muka Naya").performClick()
+        aturan.mainClock.advanceTimeBy(900)
+        aturan.potretSaja("emot-lapor")
     }
 
     @Test fun gambarBerempat() = potret("kabar-4", berempat)

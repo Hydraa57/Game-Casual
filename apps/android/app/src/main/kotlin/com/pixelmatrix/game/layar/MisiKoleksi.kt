@@ -1,5 +1,6 @@
 package com.pixelmatrix.game.layar
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,6 +14,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -94,42 +96,49 @@ private fun BarisKemajuan(ikon: com.pixelmatrix.game.gambar.PolaPixel, nama: Str
     }
 }
 
+enum class TabKoleksi(@StringRes val nama: Int) { BENTUK(R.string.bentuk), EMOT(R.string.emot), TEMA(R.string.tema) }
+
 @Composable
-fun LayarKoleksi(onDukung: () -> Unit = {}, onKembali: () -> Unit) {
+fun LayarKoleksi(onDukung: () -> Unit = {}, onWajah: () -> Unit = {}, tabAwal: TabKoleksi = TabKoleksi.BENTUK, onKembali: () -> Unit) {
     val alat = LocalAlat.current
     val p = alat.gudang.progres
     val t = LocalTema.current
     val pangkat = p.pangkat
     var dilihat by remember { mutableStateOf<Kulit?>(null) }
+    var tab by rememberSaveable { mutableStateOf(tabAwal) }
     fun pakai(k: Kulit) {
         alat.gudang.ubahSetelan { it.copy(kulit = k) }
         alat.suara.main(Efek.EMAS)
     }
     Box {
         Halaman(stringResource(R.string.koleksi), onKembali) {
-            Teks(stringResource(R.string.koleksi_ket, pangkat), badan(15.sp), warna = t.teksRedup)
-            JudulBagian(stringResource(R.string.bentuk_pixel))
-            for (k in Kulit.GRATIS) {
-                val syarat = Pangkat.syarat(k)
-                val terbuka = pangkat >= syarat
-                BarisPilihan(alat.kulit == k, terbuka, stringResource(namaKulit(k)), stringResource(R.string.pangkat_angka, syarat), { pakai(k) }) { ContohKulit(k) }
-            }
-            if (alat.toko.dipajang) {
-                JudulBagian(stringResource(R.string.skin_spesial))
-                Teks(stringResource(R.string.skin_spesial_ket), badan(15.sp), warna = t.teksRedup)
-                for (k in Kulit.SPESIAL) {
-                    val milik = alat.toko.punya(k.produk)
-                    val label = if (k == Kulit.SULTAN) stringResource(R.string.hadiah_dukung) else alat.toko.harga[k.produk]
-                    BarisPilihan(alat.kulit == k, milik, stringResource(namaKulit(k)), label, { if (milik) pakai(k) else dilihat = k }, bisaDiketuk = true) { ContohKulit(k) }
+            BarisTab(TabKoleksi.entries.map { it to stringResource(it.nama) }, tab) { tab = it }
+            if (tab != TabKoleksi.EMOT) Teks(stringResource(R.string.koleksi_ket, pangkat), badan(15.sp), warna = t.teksRedup)
+            when (tab) {
+                TabKoleksi.BENTUK -> {
+                    for (k in Kulit.GRATIS) {
+                        val syarat = Pangkat.syarat(k)
+                        val terbuka = pangkat >= syarat
+                        BarisPilihan(alat.kulit == k, terbuka, stringResource(namaKulit(k)), stringResource(R.string.pangkat_angka, syarat), { pakai(k) }) { ContohKulit(k) }
+                    }
+                    if (alat.toko.dipajang) {
+                        JudulBagian(stringResource(R.string.skin_spesial))
+                        Teks(stringResource(R.string.skin_spesial_ket), badan(15.sp), warna = t.teksRedup)
+                        for (k in Kulit.SPESIAL) {
+                            val milik = alat.toko.punya(k.produk)
+                            val label = if (k == Kulit.SULTAN) stringResource(R.string.hadiah_dukung) else alat.toko.harga[k.produk]
+                            BarisPilihan(alat.kulit == k, milik, stringResource(namaKulit(k)), label, { if (milik) pakai(k) else dilihat = k }, bisaDiketuk = true) { ContohKulit(k) }
+                        }
+                    }
                 }
-            }
-            JudulBagian(stringResource(R.string.tema))
-            for (x in Tema.entries) {
-                val syarat = Pangkat.syarat(x)
-                BarisPilihan(p.setelan.tema == x, pangkat >= syarat, stringResource(x.nama), stringResource(R.string.pangkat_angka, syarat), {
-                    alat.gudang.ubahSetelan { it.copy(tema = x) }
-                    alat.suara.main(Efek.EMAS)
-                }) { ContohTema(x, Modifier.fillMaxWidth(0.62f)) }
+                TabKoleksi.EMOT -> BagianEmot(onWajah)
+                TabKoleksi.TEMA -> for (x in Tema.entries) {
+                    val syarat = Pangkat.syarat(x)
+                    BarisPilihan(p.setelan.tema == x, pangkat >= syarat, stringResource(x.nama), stringResource(R.string.pangkat_angka, syarat), {
+                        alat.gudang.ubahSetelan { it.copy(tema = x) }
+                        alat.suara.main(Efek.EMAS)
+                    }) { ContohTema(x, Modifier.fillMaxWidth(0.62f)) }
+                }
             }
         }
         PanelSkin(dilihat, { dilihat = null }, { dilihat = null; onDukung() })

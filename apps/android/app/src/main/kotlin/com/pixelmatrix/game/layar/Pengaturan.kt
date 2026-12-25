@@ -89,6 +89,10 @@ fun LayarPengaturan(onKembali: () -> Unit, onBuka: (Rute) -> Unit, onGantiBahasa
             Sakelar(stringResource(R.string.simbol), stringResource(R.string.simbol_ket), s.simbol) { v -> alat.gudang.ubahSetelan { it.copy(simbol = v) } }
             Sakelar(stringResource(R.string.kurangi_gerak), stringResource(R.string.kurangi_gerak_ket), s.kurangiGerak) { v -> alat.gudang.ubahSetelan { it.copy(kurangiGerak = v) } }
         }
+        JudulBagian(stringResource(R.string.mode_online))
+        Kartu(Modifier.fillMaxWidth()) {
+            Sakelar(stringResource(R.string.emot_lawan), stringResource(R.string.emot_lawan_ket), s.emotLawan) { v -> alat.gudang.ubahSetelan { it.copy(emotLawan = v) } }
+        }
         JudulBagian(stringResource(R.string.bahasa))
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val t = LocalTema.current

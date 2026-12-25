@@ -1,5 +1,6 @@
 package com.pixelmatrix.game.data
 
+import com.pixelmatrix.game.emot.Emot
 import com.pixelmatrix.game.gambar.Kulit
 import com.pixelmatrix.game.tema.Tema
 
@@ -16,6 +17,7 @@ data class HasilRonde(
     val pencapaianBaru: List<Pencapaian>,
     val temaTerbuka: List<Tema>,
     val kulitTerbuka: List<Kulit>,
+    val emotTerbuka: List<Emot>,
 ) {
     val pangkatSebelum: Int get() = Pangkat.dari(xpSebelum)
     val pangkatSesudah: Int get() = Pangkat.dari(xpSesudah)
@@ -111,6 +113,7 @@ object Pencatat {
             pencapaianBaru = capai,
             temaTerbuka = Tema.entries.filter { Pangkat.syarat(it) in (dari + 1)..ke },
             kulitTerbuka = Kulit.entries.filter { Pangkat.syarat(it) in (dari + 1)..ke },
+            emotTerbuka = Emot.GRATIS.filter { it.pangkat in (dari + 1)..ke },
         )
     }
 

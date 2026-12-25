@@ -36,6 +36,12 @@ REBUT NOMOR 1
 • Skor dihitung ulang di server, jadi yang curang tidak masuk
 • Ping tiap pemain kelihatan, lengkap dengan tanda lag, AFK, atau putus
 
+KIRIM EMOT KE LAWAN
+• Ngakak, ngeledek, nangis, sampai ngamuk, lengkap dengan gerak dan suaranya, di tengah match
+• Pilih empat emot andalanmu; sebagian gratis, sebagian terbuka lewat pangkat
+• Emot Wajah: ubah fotomu jadi muka pixel yang bisa ketawa dan ngeledek, dengan suara cowok atau cewek. Fotonya tidak pernah keluar dari HP-mu
+• Berisik? Emot orang lain bisa dimatikan sekali ketuk
+
 YANG BISA KAMU KUMPULKAN
 • 5 bentuk pixel: Permen, Retro, Kristal, Kelereng, Neon
 • 6 tema warna
@@ -50,13 +56,13 @@ NYAMAN DIMAINKAN
 • Ada setelan untuk mengurangi gerakan di layar
 • Bahasa Indonesia dan Inggris
 
-Gratis, dengan banner iklan kecil di beranda dan layar hasil, bukan di tengah permainan. Akun cuma perlu kalau mau masuk papan peringkat: cukup nama, tanpa email dan nomor HP. Skin spesial (Donat, Batik, Planet) dan paket hapus iklan bisa dibeli kalau mau. Skin cuma mengubah tampilan, jadi tidak ada yang lebih gampang menang karena bayar.
+Gratis, dengan banner iklan kecil di beranda dan layar hasil, bukan di tengah permainan. Akun cuma perlu kalau mau masuk papan peringkat: cukup nama, tanpa email dan nomor HP. Skin spesial (Donat, Batik, Planet), Paket Heboh, Emot Wajah, dan paket hapus iklan bisa dibeli kalau mau. Skin dan emot cuma gaya, jadi tidak ada yang lebih gampang menang karena bayar.
 ```
 
 ## Yang baru di versi ini (maks 500)
 
 ```
-Mode Klasik sekarang ngebut dari detik pertama! Pixelnya lebih rame, naik level lebih cepat, dan tiap tiga level ada babak bonus: Hujan Emas, Sapu Bersih, dan Ingat Pola. Nyawamu aman selama babak bonus.
+Sekarang bisa ngeledek lawan! Kirim emot bergerak dan bersuara di tengah match: ngakak, kaget, nangis, dan lainnya. Pilih empat andalanmu di Koleksi, dan naik pangkat buat membuka yang baru.
 
-Karena aturannya baru, papan peringkat Klasik mulai dari nol. Siapa cepat, dia nomor 1.
+Baru juga: Emot Wajah. Fotomu jadi muka pixel yang bisa ketawa, ngeledek, sampai ngamuk, buat dikirim ke teman seroom.
 ```

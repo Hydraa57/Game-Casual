@@ -3,4 +3,8 @@
     <cache-path
         name="bagikan"
         path="bagikan/" />
+    <!-- Selfie untuk Emot Wajah; dihapus begitu selesai dibaca. -->
+    <cache-path
+        name="foto"
+        path="foto/" />
 </paths>

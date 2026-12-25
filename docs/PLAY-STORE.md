@@ -239,6 +239,35 @@ dipakai aplikasi yang belum diperbarui.
 | Content rating, Data safety, Ads | Tetap |
 | Listing | Salin ulang deskripsi lengkap dari `toko/listing-id.md` dan `listing-en.md` |
 
+## Yang berubah di 1.5.0 (emot dan Emot Wajah)
+
+Urutan tayangnya: layanan akun (Edge Function `game`, supaya laporan muka muat),
+lalu server main bareng dan situs, baru AAB-nya. Aplikasi 1.4.0 ke bawah tetap
+jalan di server yang baru, dan tetap memakai lima emoji lamanya.
+
+| Bagian | Jawaban |
+|---|---|
+| Content rating | Isi ulang: pemain bisa saling mengirim gambar buatan sendiri (muka pixel), hanya di room yang dimasuki lewat kode. Ada persetujuan aturan, laporkan, dan bisukan |
+| Data safety → Photos and videos → Photos | Dikumpulkan, opsional, App functionality. Yang sampai ke server cuma muka pixel 64×64, bukan fotonya. Tidak ephemeral, karena yang dilaporkan disimpan 90 hari |
+| Data safety → Dibagikan | Tidak. Terlihat oleh teman seroom karena pemainnya sendiri yang memasangnya |
+| Privacy policy | Bagian Emot Wajah di `/privacy` |
+| Listing | Salin ulang dari `toko/listing-id.md` dan `listing-en.md` |
+
+Produk sekali beli yang baru:
+
+| ID produk | Nama | Harga | Isi |
+|---|---|---|---|
+| `emot_heboh` | Paket Heboh | Rp10.000 | Enam emot: Penakut, Lemot, Badut, Joget, Tepuk, Dadah |
+| `emot_wajah` | Emot Wajah | Rp15.000 | Enam raut dengan muka sendiri |
+
+Aturan konten buatan pengguna untuk muka pixel, dan tempat jawabannya:
+
+- Aturannya disetujui tiap kali memilih foto (`layar/Wajah.kt`).
+- Laporkan dan bisukan: ketuk muka teman di lobby atau di layar hasil.
+- Laporannya di tabel `game.chat_reports`, isinya diawali `wajah:`. Isinya dari
+  catatan server, dan terhapus sendiri setelah 90 hari.
+- Lawan acak tidak pernah menerima muka siapa pun; servernya yang menolak.
+
 ## Sebelum menekan kirim
 
 - [ ] Dicoba di HP Android sungguhan, termasuk satu match online lewat internet

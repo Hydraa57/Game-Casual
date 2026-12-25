@@ -147,7 +147,7 @@ fun KartuPesan(ruang: RuangOnline, p: PesanChat, onTutup: () -> Unit) {
                 badan(15.sp), warna = t.teksRedup, rata = TextAlign.Center,
             )
             if (hasil != true) Tombol(stringResource(R.string.chat_laporkan), { ruang.laporkan(p) { hasil = it } }, Modifier.fillMaxWidth(), Color(0xFFD6333F), Color.White, Ikon.BENDERA)
-            if (p.playerId !in ruang.bisu) TombolLembut(stringResource(R.string.chat_bisukan, p.nickname), { ruang.bisu[p.playerId] = p.nickname; onTutup() }, Modifier.fillMaxWidth())
+            if (p.playerId !in ruang.bisu) TombolLembut(stringResource(R.string.chat_bisukan, p.nickname), { ruang.bisukan(p.playerId, p.nickname); onTutup() }, Modifier.fillMaxWidth())
             TombolLembut(stringResource(if (hasil == true) R.string.selesai else R.string.batal), onTutup, Modifier.fillMaxWidth())
         }
     }

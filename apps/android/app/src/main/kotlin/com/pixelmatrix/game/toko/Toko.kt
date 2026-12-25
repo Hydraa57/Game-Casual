@@ -16,7 +16,9 @@ enum class Produk(val id: String, val hargaContoh: String) {
     DUKUNG("dukung_developer", "Rp25.000"),
     DONAT("skin_donat", "Rp10.000"),
     BATIK("skin_batik", "Rp10.000"),
-    PLANET("skin_planet", "Rp10.000");
+    PLANET("skin_planet", "Rp10.000"),
+    EMOT_HEBOH("emot_heboh", "Rp10.000"),
+    EMOT_WAJAH("emot_wajah", "Rp15.000");
 
     companion object {
         fun dari(id: String): Produk? = entries.firstOrNull { it.id == id }

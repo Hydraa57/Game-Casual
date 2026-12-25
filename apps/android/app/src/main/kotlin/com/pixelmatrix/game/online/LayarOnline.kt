@@ -7,14 +7,13 @@ import android.os.Looper
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -25,14 +24,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -46,6 +43,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
@@ -62,8 +60,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.pixelmatrix.engine.Rules
 import com.pixelmatrix.game.BuildConfig
 import com.pixelmatrix.game.LocalAlat
@@ -76,6 +76,8 @@ import androidx.lifecycle.compose.LifecycleStartEffect
 import kotlinx.coroutines.delay
 import kotlin.math.exp
 import com.pixelmatrix.game.R
+import com.pixelmatrix.game.emot.MukaDiam
+import com.pixelmatrix.game.emot.MukaPixel
 import com.pixelmatrix.game.gambar.Ikon
 import com.pixelmatrix.game.gambar.Wajah
 import com.pixelmatrix.game.akun.KartuPemain
@@ -89,7 +91,6 @@ import com.pixelmatrix.game.komponen.JudulBagian
 import com.pixelmatrix.game.komponen.Kartu
 import com.pixelmatrix.game.komponen.Piko
 import com.pixelmatrix.game.komponen.PilihAvatar
-import com.pixelmatrix.game.komponen.Tekan
 import com.pixelmatrix.game.komponen.Teks
 import com.pixelmatrix.game.komponen.Tombol
 import com.pixelmatrix.game.komponen.TombolIkon
@@ -126,6 +127,7 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun:
     }
     var yakinKeluar by remember { mutableStateOf(false) }
     var pesanDipilih by remember { mutableStateOf<PesanChat?>(null) }
+    var wajahDipilih by remember { mutableStateOf<Pair<String, String>?>(null) }
     DisposableEffect(ruang) {
         ruang.buka()
         onDispose { ruang.tutup() }
@@ -148,15 +150,15 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun:
             else -> onKeluar()
         }
     }
-    BackHandler { if (yakinKeluar) yakinKeluar = false else if (pesanDipilih != null) pesanDipilih = null else mundur() }
+    BackHandler { if (yakinKeluar) yakinKeluar = false else if (wajahDipilih != null) wajahDipilih = null else if (pesanDipilih != null) pesanDipilih = null else mundur() }
 
     Box(Modifier.fillMaxSize()) {
         val room = ruang.room
         val match = ruang.match
         when {
-            room != null && match != null -> LayarMatch(ruang, match) { yakinKeluar = true }
+            room != null && match != null -> LayarMatch(ruang, match, { id, nama -> wajahDipilih = id to nama }) { yakinKeluar = true }
             room != null && room.quickMatch -> Perkenalan(ruang, room)
-            room != null -> Lobby(ruang, room, { pesanDipilih = it }) { yakinKeluar = true }
+            room != null -> Lobby(ruang, room, { pesanDipilih = it }, { id, nama -> wajahDipilih = id to nama }) { yakinKeluar = true }
             // Selama belum tersambung, tidak ada formulir sama sekali: mengisi
             // nama dan kode lalu tahu servernya belum siap itu mengesalkan.
             ruang.sambungan != Sambungan.TERSAMBUNG -> Gerbang(ruang, onKeluar, onMainLain)
@@ -176,6 +178,9 @@ fun LayarOnline(onKeluar: () -> Unit, onMainLain: () -> Unit = onKeluar, onAkun:
             }
         }
         Lapisan(pesanDipilih != null && room != null && match == null && !yakinKeluar) { pesanDipilih?.let { KartuPesan(ruang, it) { pesanDipilih = null } } }
+        // Mukanya hilang kalau pemiliknya keluar, dan kartunya ikut tertutup.
+        val wajah = wajahDipilih?.let { (id, nama) -> ruang.wajahTeman[id]?.let { Triple(id, nama, it) } }
+        Lapisan(wajah != null && (match == null || ruang.hasil != null) && !yakinKeluar) { wajah?.let { (id, nama, muka) -> KartuWajah(ruang, id, nama, muka) { wajahDipilih = null } } }
         Lapisan(ruang.antrean != null && room == null) { ruang.antrean?.let { KartuCari(ruang, it) } }
         Lapisan(yakinKeluar) {
             Kartu(Modifier.fillMaxWidth(), PaddingValues(20.dp)) {
@@ -456,25 +461,6 @@ private fun Muncul(tundaMs: Int, diam: Boolean, dari: Float, isi: @Composable ()
     ) { isi() }
 }
 
-/** Reaksi yang meletup dari avatar pengirimnya, lalu pudar. */
-@Composable
-private fun EmojiMelayang(emoji: String) {
-    val diam = LocalAlat.current.kurangiGerak
-    val m = remember { Animatable(0f) }
-    LaunchedEffect(Unit) { m.animateTo(1f, tween(1900, easing = LinearEasing)) }
-    if (m.value >= 1f) return
-    Teks(
-        emoji, badan(31.sp),
-        Modifier.offset((-7).dp, (-7).dp).graphicsLayer {
-            val x = m.value
-            val besar = if (diam) 1f else if (x < 0.12f) x / 0.12f * 1.25f else 1.25f - 0.25f * ((x - 0.12f) / 0.1f).coerceAtMost(1f)
-            scaleX = besar; scaleY = besar
-            alpha = ((1f - x) / 0.3f).coerceIn(0f, 1f)
-            if (!diam) { translationY = -x * 14.dp.toPx(); rotationZ = kotlin.math.sin(x * 22f) * 9f * (1f - x) }
-        },
-    )
-}
-
 /** Nama untuk yang belum mengisi apa pun, supaya "Cari lawan" bisa langsung ditekan. */
 private fun namaAcak(): String = listOf("Jempol", "Kilat", "Pixel", "Gesit", "Lincah", "Komet").random() + kotlin.random.Random.nextInt(10, 100)
 
@@ -540,7 +526,7 @@ private fun bagikanRoom(konteks: Context, kode: String) {
 }
 
 @Composable
-private fun Lobby(ruang: RuangOnline, room: KeadaanRoom, onPesan: (PesanChat) -> Unit, onKeluar: () -> Unit) {
+private fun Lobby(ruang: RuangOnline, room: KeadaanRoom, onPesan: (PesanChat) -> Unit, onWajah: (String, String) -> Unit, onKeluar: () -> Unit) {
     val konteks = LocalContext.current
     val t = LocalTema.current
     val s = room.settings
@@ -571,7 +557,7 @@ private fun Lobby(ruang: RuangOnline, room: KeadaanRoom, onPesan: (PesanChat) ->
                     Kartu(Modifier.weight(1f), PaddingValues(12.dp)) {
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Teks(stringResource(nama), judul(17.sp), warna = if (t.terang) t.teks else warna)
-                            for (p in room.players.filter { it.team == tim }) BarisPemain(ruang, room, p, sempit = true)
+                            for (p in room.players.filter { it.team == tim }) BarisPemain(ruang, room, p, onWajah, sempit = true)
                             if (aku?.team != tim) TombolLembut(stringResource(R.string.pindah_sini), { ruang.pindahTim(tim) }, Modifier.fillMaxWidth())
                         }
                     }
@@ -579,7 +565,7 @@ private fun Lobby(ruang: RuangOnline, room: KeadaanRoom, onPesan: (PesanChat) ->
             }
         } else {
             Kartu(Modifier.fillMaxWidth()) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { for (p in room.players) BarisPemain(ruang, room, p) }
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { for (p in room.players) BarisPemain(ruang, room, p, onWajah) }
             }
         }
         if (ruang.isHost && room.players.size < s.maxPlayers) {
@@ -623,7 +609,7 @@ private fun Lobby(ruang: RuangOnline, room: KeadaanRoom, onPesan: (PesanChat) ->
 }
 
 @Composable
-private fun BarisPemain(ruang: RuangOnline, room: KeadaanRoom, p: Pemain, sempit: Boolean = false) {
+private fun BarisPemain(ruang: RuangOnline, room: KeadaanRoom, p: Pemain, onWajah: (String, String) -> Unit, sempit: Boolean = false) {
     val t = LocalTema.current
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Teks(avatar(p.avatar), badan(if (sempit) 20.sp else 27.sp))
@@ -649,11 +635,21 @@ private fun BarisPemain(ruang: RuangOnline, room: KeadaanRoom, p: Pemain, sempit
                 if (ket.isNotEmpty()) Teks(ket, badan(13.sp, true), warna = t.teksRedup, baris = 1)
             }
         }
+        ruang.wajahTeman[p.id]?.takeIf { p.id !in ruang.bisu }?.let { MukaTeman(it, p.nickname, if (sempit) 30.dp else 38.dp) { onWajah(p.id, p.nickname) } }
         if (p.bot != null && ruang.isHost) {
             TombolIkon(Ikon.SILANG, stringResource(R.string.keluarkan_bot), { ruang.buangBot(p.id) }, ukuran = 40.dp)
         } else if (p.isReady || p.id == room.hostId) {
             IkonPixel(Ikon.CENTANG, if (t.terang) Color(0xFF147A51) else Color(0xFF8CE99A), 20.dp)
         }
+    }
+}
+
+/** Muka pixel yang dipasang seorang teman. Diketuk untuk melihatnya, atau melaporkannya. */
+@Composable
+private fun MukaTeman(muka: MukaPixel, nama: String, ukuran: Dp, onKetuk: () -> Unit) {
+    val ket = stringResource(R.string.wajah_milik, nama)
+    Box(Modifier.padding(end = 8.dp).clip(RoundedCornerShape(11.dp)).background(Color(0xFF1B0F42)).clickable(role = Role.Button, onClick = onKetuk).semantics { contentDescription = ket }.padding(3.dp)) {
+        MukaDiam(muka, ukuran)
     }
 }
 
@@ -686,7 +682,7 @@ private fun <T> Pilihan(nama: String, isi: List<T>, dipilih: T, teks: (T) -> Str
 // ------------------------------------------------------------------ match
 
 @Composable
-private fun LayarMatch(ruang: RuangOnline, m: KeadaanMatch, onKeluar: () -> Unit) {
+private fun LayarMatch(ruang: RuangOnline, m: KeadaanMatch, onWajah: (String, String) -> Unit, onKeluar: () -> Unit) {
     val alat = LocalAlat.current
     val t = LocalTema.current
     PutarFrame(ruang::maju)
@@ -715,28 +711,49 @@ private fun LayarMatch(ruang: RuangOnline, m: KeadaanMatch, onKeluar: () -> Unit
                 else Row(verticalAlignment = Alignment.CenterVertically) { Nyawa(1, 14.dp, dari = 1); Teks("$nyawa", judul(18.sp), Modifier.padding(start = 5.dp)) }
             }
             PapanSkor(ruang, m, Modifier.widthIn(max = 560.dp).fillMaxWidth().padding(vertical = 8.dp))
-            Column(
-                Modifier.weight(1f).widthIn(max = 660.dp).fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
-            ) {
-                KartuTarget(hud, alat.kulit, Modifier.fillMaxWidth(), besar = true)
-                Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
-                    Papan(
-                        ruang, ruang.efek, ruang.ubin, ruang.frame, alat.gudang.setelan.simbol,
-                        if (hud.combo >= 5) Color(0xFFFFD23F) else t.kedua, stringResource(R.string.papan_keterangan), onSentuh = ruang::sentuh,
-                    )
-                    PesanTengah(ruang, m)
-                }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    BilahPixel(m.majuLevel, 20, t.kedua, Modifier.weight(1f), 12.dp, redupDiLatar(t))
-                    hud.chaos?.let { Teks(stringResource(namaChaos(it)), judul(16.sp), Modifier.padding(start = 12.dp), warna = if (t.terang) Color(0xFFB3202B) else Color(0xFFFF8A94)) }
+            // Baris emot hanya dipajang kalau papannya tidak perlu mengecil karenanya.
+            BoxWithConstraints(Modifier.weight(1f).widthIn(max = 660.dp).fillMaxWidth()) {
+                val lega = maxHeight - maxWidth > TINGGI_SELAIN_PAPAN + TINGGI_EMOT
+                var emotBuka by remember { mutableStateOf(false) }
+                Column(
+                    Modifier.fillMaxSize(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    // Agak ke bawah: dekat dengan jempol, dan menyisakan tempat emot di atasnya.
+                    verticalArrangement = Arrangement.spacedBy(14.dp, BiasAlignment.Vertical(if (lega) 0.55f else 0f)),
+                ) {
+                    Box {
+                        KartuTarget(hud, alat.kulit, Modifier.fillMaxWidth(), besar = true)
+                        PanggungEmot(ruang, m)
+                    }
+                    Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
+                        Papan(
+                            ruang, ruang.efek, ruang.ubin, ruang.frame, alat.gudang.setelan.simbol,
+                            if (hud.combo >= 5) Color(0xFFFFD23F) else t.kedua, stringResource(R.string.papan_keterangan), onSentuh = ruang::sentuh,
+                        )
+                        PesanTengah(ruang, m)
+                    }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        if (lega || !emotBuka) {
+                            BilahPixel(m.majuLevel, 20, t.kedua, Modifier.weight(1f), 12.dp, redupDiLatar(t))
+                            hud.chaos?.let { Teks(stringResource(namaChaos(it)), judul(16.sp), Modifier.padding(start = 12.dp), warna = if (t.terang) Color(0xFFB3202B) else Color(0xFFFF8A94)) }
+                        } else {
+                            Box(Modifier.weight(1f))
+                        }
+                        if (!lega) {
+                            if (!emotBuka) Box(Modifier.width(12.dp))
+                            EmotTerlipat(ruang, emotBuka) { emotBuka = it }
+                        }
+                    }
+                    if (lega) EmotDiBawah(ruang)
                 }
             }
         }
-        Lapisan(ruang.hasil != null, kakiTetap = true) { ruang.hasil?.let { KartuHasilMatch(ruang, it) } }
+        Lapisan(ruang.hasil != null, kakiTetap = true) { ruang.hasil?.let { KartuHasilMatch(ruang, it, onWajah) } }
     }
 }
+
+/** Kartu target, bilah level, dan jarak di antaranya. */
+private val TINGGI_SELAIN_PAPAN = 162.dp
 
 @Composable
 private fun PesanTengah(ruang: RuangOnline, m: KeadaanMatch) {
@@ -823,7 +840,7 @@ private fun BarisBalap(kiri: String, nama: String, skor: Int, maju: Float, warna
 }
 
 @Composable
-private fun KartuHasilMatch(ruang: RuangOnline, h: HasilMatch) {
+private fun KartuHasilMatch(ruang: RuangOnline, h: HasilMatch, onWajah: (String, String) -> Unit) {
     val t = LocalTema.current
     val menang = ruang.menangkah(h)
     KartuBerkaki(
@@ -853,29 +870,25 @@ private fun KartuHasilMatch(ruang: RuangOnline, h: HasilMatch) {
         )
         for (p in h.ranking) {
             val aku = p.playerId == ruang.saya
-            Kartu(Modifier.fillMaxWidth().padding(bottom = 3.dp), PaddingValues(horizontal = 13.dp, vertical = 9.dp), if (aku) t.aksen else t.permukaanTinggi) {
+            // Emotnya menjulur keluar kartunya, jadi baris yang sedang beremot digambar paling atas.
+            Kartu(Modifier.zIndex(if (ruang.emot[p.playerId] != null) 1f else 0f).fillMaxWidth().padding(bottom = 3.dp), PaddingValues(horizontal = 13.dp, vertical = 9.dp), if (aku) t.aksen else t.permukaanTinggi) {
                 val tinta = if (aku) t.aksenTeks else t.teks
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Teks("${p.rank}", judul(20.sp, FontWeight.Bold), Modifier.width(24.dp), warna = tinta)
-                    Box {
+                    Box(Modifier.zIndex(1f)) {
                         Teks(avatar(p.avatar), badan(22.sp))
-                        ruang.reaksi[p.playerId]?.let { (nomor, emoji) -> key(nomor) { Box(Modifier.size(0.dp).wrapContentSize(Alignment.TopStart, unbounded = true)) { EmojiMelayang(emoji) } } }
+                        ruang.emot[p.playerId]?.let { e -> key(e.nomor) { EmotHasil(e) { ruang.emotSelesai(p.playerId, e.nomor) } } }
                     }
                     Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                         Teks(p.nickname, judul(17.sp), warna = tinta, baris = 1)
                         Teks(stringResource(R.string.akurasi_combo, (p.accuracy * 100).roundToInt(), p.bestCombo), badan(13.sp, true), warna = tinta.copy(alpha = 0.8f))
                     }
-                    Teks("${p.score}", judul(22.sp, FontWeight.Bold), warna = tinta)
+                    ruang.wajahTeman[p.playerId]?.takeIf { p.playerId !in ruang.bisu }?.let { MukaTeman(it, p.nickname, 34.dp) { onWajah(p.playerId, p.nickname) } }
+                    Teks("${p.score}", judul(22.sp, FontWeight.Bold), Modifier.padding(start = 8.dp), warna = tinta)
                 }
             }
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            for ((id, emoji) in REAKSI) {
-                Tekan({ ruang.kirimReaksi(id) }, Modifier.weight(1f), t.permukaanTinggi, t.bibir, 15.dp, 4.dp, keterangan = id) {
-                    Teks(emoji, badan(24.sp), Modifier.padding(vertical = 7.dp))
-                }
-            }
-        }
+        BarisEmot(ruang, Modifier.fillMaxWidth(), 62.dp)
         ruang.hasilRonde?.let { Teks("+${it.xpRonde + it.xpMisi} XP", judul(17.sp), warna = if (t.terang) Color(0xFF147A51) else Color(0xFF8CE99A)) }
     }
 }

@@ -20,6 +20,9 @@ import com.pixelmatrix.game.data.Pangkat
 import com.pixelmatrix.game.data.Pencatat
 import com.pixelmatrix.game.data.Ronde
 import com.pixelmatrix.game.data.hariIni
+import com.pixelmatrix.game.emot.Emot
+import com.pixelmatrix.game.emot.MukaPixel
+import com.pixelmatrix.game.emot.PilihanEmot
 import com.pixelmatrix.game.gambar.PolaPapan
 import com.pixelmatrix.game.gambar.argb
 import com.pixelmatrix.game.gambar.warnaPercik
@@ -45,6 +48,12 @@ enum class Sambungan { MENYAMBUNG, TERSAMBUNG, PUTUS }
 
 /** Sampai di mana usaha menyambungnya, untuk ditunjukkan ke pemain yang menunggu. */
 enum class Tahap { MENGHUBUNGI, MEMBANGUNKAN, MEMERIKSA, HP_OFFLINE }
+
+/** Satu emot yang sedang tampil. [tempat] 0 sampai 3 dari kiri; nomornya naik supaya emot yang sama pun bergerak lagi. */
+data class EmotMasuk(val nomor: Int, val emot: Emot, val muka: MukaPixel?, val tempat: Int)
+
+/** Jarak antar emot dari satu HP; di server batasnya empat per delapan detik. */
+const val JEDA_EMOT_MS = 2_050L
 
 /** Keadaan match selain papannya, untuk digambar HUD. */
 data class KeadaanMatch(
@@ -108,15 +117,22 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
     var antreanSejak = 0L
         private set
     private var pencari: Pair<String, String>? = null
-    /** Reaksi terakhir tiap pemain di layar hasil; nomornya naik supaya emoji yang sama pun muncul lagi. */
-    val reaksi = mutableStateMapOf<String, Pair<Int, String>>()
-    private var nomorReaksi = 0
+    /** Emot yang sedang tampil, satu per pemain. */
+    val emot = mutableStateMapOf<String, EmotMasuk>()
+    private var nomorEmot = 0
+    /** Kapan emot terakhir dikirim (nanoTime); tombolnya redup sampai [JEDA_EMOT_MS] lewat. */
+    var emotTerakhir by mutableLongStateOf(0L)
+        private set
+    /** Muka pixel teman seroom. Hanya di memori, dan hilang begitu keluar dari room. */
+    val wajahTeman = mutableStateMapOf<String, MukaPixel>()
     /** Obrolan lobby; ikut hilang begitu keluar dari room. */
     val chat = mutableStateListOf<PesanChat>()
     /** Pesan terbaru tiap orang, ditampilkan sebentar di baris namanya. */
     val gelembung = mutableStateMapOf<String, PesanChat>()
     /** Orang yang pesannya disembunyikan di HP ini, dengan namanya. */
     val bisu = mutableStateMapOf<String, String>()
+    /** Emot Wajah hanya untuk room teman; orang asing dari "Cari lawan" melihat versi biasanya. */
+    val bolehWajah: Boolean get() = room?.quickMatch == false
     val avatarPencari: String get() = pencari?.second ?: alat.gudang.setelan.avatar
 
     private var kunciSesi: String? = null
@@ -211,6 +227,10 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         saya = m.playerId
         room = m.roomState
         chat.clear(); chat += m.chat
+        wajahTeman.clear()
+        for ((id, isi) in m.faces) if (id != saya) MukaPixel.dari(isi)?.let { wajahTeman[id] = it }
+        if (bolehWajah) alat.emot.untukDikirim?.let { muka -> soket.kirim("player:face", buildJsonObject { put("face", muka.teks()) }) { } }
+        siapkanSuaraEmot()
         soket.batasRoomMs = BATAS_SUNYI_ROOM_MS
         if (diLatar) kabarkanLatar()
         if (!sambungUlang) { match = null; hasil = null }
@@ -273,7 +293,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         soket.batasRoomMs = null
         room = null; saya = null; match = null; hasil = null; galat = null
         berjalan = false
-        chat.clear(); gelembung.clear(); bisu.clear()
+        chat.clear(); gelembung.clear(); bisu.clear(); emot.clear(); wajahTeman.clear()
         alat.suara.irama(0, 0.0)
         alat.suara.suasana(Suasana.MENU)
     }
@@ -318,7 +338,48 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         sesudah(if (b?.ok == true) null else b?.error?.code ?: "TIMEOUT")
     }
 
-    fun kirimReaksi(id: String) = soket.kirim("match:react", buildJsonObject { put("reaction", id) })
+    // -------------------------------------------------------------- emot
+
+    fun kirimEmot(p: PilihanEmot) {
+        val kini = System.nanoTime()
+        if (kini - emotTerakhir < JEDA_EMOT_MS * 1_000_000 || sambungan != Sambungan.TERSAMBUNG) return
+        emotTerakhir = kini
+        soket.kirim("match:emote", buildJsonObject { put("emote", p.emot.id); if (p.wajah && bolehWajah) put("face", true) })
+    }
+
+    /** Dipanggil gambarnya sendiri begitu selesai bergerak. */
+    fun emotSelesai(id: String, nomor: Int) { if (emot[id]?.nomor == nomor) emot.remove(id) }
+
+    private fun emotDatang(e: EmotKirim) {
+        val isi = Emot.dari(e.emote) ?: return
+        val aku = e.playerId == saya
+        if (!aku && (e.playerId in bisu || !alat.gudang.setelan.emotLawan)) return
+        val muka = if (!e.face || !isi.bisaWajah) null else if (aku) alat.emot.muka else wajahTeman[e.playerId]
+        val tempat = emot[e.playerId]?.tempat ?: tempatKosong(aku)
+        emot.entries.firstOrNull { it.key != e.playerId && it.value.tempat == tempat }?.let { emot.remove(it.key) }
+        emot[e.playerId] = EmotMasuk(++nomorEmot, isi, muka, tempat)
+        alat.suara.emot(isi, muka?.suara, if (aku) 0.6f else 0.95f, if (aku) 0.35f else tempat * 0.3f - 0.5f)
+        if (!aku) alat.getar.rasakan(Getaran.TIPIS)
+    }
+
+    /** Emotku di ujung kanan, emot orang lain dari kiri. Kalau penuh, yang paling lama mengalah. */
+    private fun tempatKosong(aku: Boolean): Int {
+        if (aku) return TEMPAT_EMOT - 1
+        val kosong = (0 until TEMPAT_EMOT).filter { n -> emot.values.none { it.tempat == n } }
+        return kosong.firstOrNull() ?: emot.filterKeys { it != saya }.minByOrNull { it.value.nomor }?.value?.tempat ?: 0
+    }
+
+    private fun siapkanSuaraEmot() {
+        val punyaku = alat.emot.baki.map { it.emot to alat.emot.muka?.suara.takeIf { _ -> it.wajah && bolehWajah } }
+        val punyaTeman = wajahTeman.values.map { it.suara }.distinct().flatMap { s -> Emot.WAJAH.map { it to s } }
+        alat.suara.siapkanEmot(punyaku + PilihanEmot.BAWAAN.map { it.emot to null } + punyaTeman)
+    }
+
+    /** [sesudah] menerima `true` kalau laporannya sampai. */
+    fun laporkanWajah(id: String, sesudah: (Boolean) -> Unit) = tanya("face:report", buildJsonObject { put("playerId", id) }) { sesudah(it == null) }
+
+    /** Sembunyikan pesan, emot, dan muka seseorang di HP ini. */
+    fun bisukan(id: String, nama: String) { bisu[id] = nama; emot.remove(id); gelembung.remove(id) }
 
     fun sentuh(baris: Int, kolom: Int) {
         val m = match ?: return
@@ -432,6 +493,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         when (nama) {
             "room:state" -> {
                 room = baca(isi)
+                room?.let { r -> wajahTeman.keys.filter { id -> r.players.none { it.id == id } }.forEach(wajahTeman::remove) }
                 if (room?.status == "waiting" && hasil == null) match = null
             }
             "queue:status" -> kabarAntrean(baca(isi))
@@ -441,11 +503,11 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
                 alat.suara.main(Efek.BUKA)
                 alat.getar.rasakan(Getaran.HADIAH)
             }
-            "match:reaction" -> {
-                val r = baca<ReaksiMasuk>(isi)
-                val emoji = REAKSI[r.reaction] ?: return
-                reaksi[r.playerId] = ++nomorReaksi to emoji
-                alat.suara.main(Efek.KETUK, laju = if (r.playerId == saya) 1f else 1.35f)
+            "match:emote" -> emotDatang(baca(isi))
+            "player:face" -> {
+                val w = baca<WajahKirim>(isi)
+                val muka = w.face?.let(MukaPixel::dari)
+                if (muka == null) wajahTeman.remove(w.playerId) else { wajahTeman[w.playerId] = muka; siapkanSuaraEmot() }
             }
             "chat:message" -> {
                 val p = baca<PesanChat>(isi)
@@ -530,7 +592,7 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         daftar = emptyList()
         hasil = null
         hasilRonde = null
-        reaksi.clear()
+        emot.clear()
         tahanSampai = 0.0
         benar = 0; salahnya = 0; emas = 0; nyawa = 0; bomnya = 0; levelAkhir = m.level; detikLalu = 99
         match = KeadaanMatch(
@@ -689,5 +751,6 @@ class RuangOnline(private val alat: Alat, private val soket: SoketIo) : SoketIo.
         const val BATAS_SUNYI_ROOM_MS = 12_000L
         const val RIWAYAT_CHAT = 30
         const val HENING_NS = 1_200_000_000L
+        const val TEMPAT_EMOT = 4
     }
 }

@@ -1,6 +1,8 @@
 package com.pixelmatrix.game
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.junit4.ComposeContentTestRule
@@ -17,6 +19,8 @@ import com.pixelmatrix.game.data.Progres
 import com.pixelmatrix.game.data.Ronde
 import com.pixelmatrix.game.data.Statistik
 import com.pixelmatrix.game.data.hariIni
+import com.pixelmatrix.game.emot.MukaPixel
+import com.pixelmatrix.game.emot.PengubahMuka
 import com.pixelmatrix.game.komponen.LatarMatriks
 import com.pixelmatrix.game.solo.Fase
 import com.pixelmatrix.game.solo.SesiSolo
@@ -27,6 +31,10 @@ const val HP_KECIL = "in-w320dp-h568dp-320dpi"
 const val TABLET = "in-w800dp-h1280dp-320dpi"
 
 fun alatUji(): Alat = (ApplicationProvider.getApplicationContext<Application>() as PixelMatrixApp).alat
+
+/** Potret karangan dari `alat/potret-uji.py`; tidak ada orang aslinya. */
+fun potretUji(nama: String): Bitmap = Alat::class.java.getResourceAsStream("/muka/$nama.jpg").use { BitmapFactory.decodeStream(it) }!!
+fun mukaUji(nama: String): MukaPixel = potretUji(nama).let { b -> PengubahMuka.ubah(IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }, b.width) }
 
 /** Tangkap satu layar setelah [ms] waktu animasi. */
 fun ComposeContentTestRule.potret(nama: String, alat: Alat, ms: Long = 1500, tenang: Boolean = false, isi: @Composable () -> Unit) {

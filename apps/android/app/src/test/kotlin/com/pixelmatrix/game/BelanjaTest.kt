@@ -113,7 +113,7 @@ class BelanjaTest {
     @Test fun skinBerbayarTidakTerbukaLewatPangkat() {
         val (_, hasil) = Pencatat.catat(Progres(xp = 900_000), Ronde(Mode.KLASIK, 9000, benar = 400, hari = 1))
         assertTrue(hasil.kulitTerbuka.none { it.produk != null })
-        assertEquals("tiap produk punya satu skin", Produk.entries.toSet(), Kulit.SPESIAL.map { it.produk }.toSet())
+        assertEquals("tiap produk skin punya satu skin", Produk.entries.toSet() - Produk.EMOT_HEBOH - Produk.EMOT_WAJAH, Kulit.SPESIAL.map { it.produk }.toSet())
     }
 
     /** Semua skin berjajar, untuk dilihat mata dan untuk menjaga warnanya tetap terbaca. */

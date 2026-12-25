@@ -9,6 +9,9 @@ import android.media.AudioTrack
 import android.os.Build
 import android.os.Process
 import android.util.Log
+import com.pixelmatrix.game.emot.Emot
+import com.pixelmatrix.game.emot.SuaraMuka
+import java.util.concurrent.Executors
 import kotlin.math.max
 
 /**
@@ -24,6 +27,7 @@ class Suara(context: Context) {
         .build()
 
     @Volatile private var pencampur: Pencampur? = null
+    @Volatile private var bunyiEmot: SuaraEmot? = null
     private var efek: Array<FloatArray>? = null
 
     @Volatile private var jalan = false
@@ -47,8 +51,10 @@ class Suara(context: Context) {
         // Merakit semua bunyi makan ratusan milidetik; jangan ditanggung thread UI.
         Thread({
             efek = Array(Efek.entries.size) { KamusEfek.buat(Efek.entries[it]) }
-            pencampur = Pencampur(aset.open("suara/sampel.bin").use(Sampel::baca))
+            val sampel = aset.open("suara/sampel.bin").use(Sampel::baca)
+            pencampur = Pencampur(sampel)
             terapkan()
+            bunyiEmot = SuaraEmot(aset.open("suara/emot.bin"), sampel)
         }, "rakit-suara").apply { priority = Thread.MIN_PRIORITY + 1 }.start()
     }
 
@@ -187,6 +193,20 @@ class Suara(context: Context) {
         val nada = if (i < n.size) n[i] else n[n.size - 1 - AYUN[(i - n.size) % AYUN.size]]
         main(Efek.BENAR, nada / n[0], 0.9f, geser)
     }
+
+    // Membuka rekaman atau merakit bunyi emot makan puluhan milidetik, jadi tidak
+    // pernah di thread layar.
+    private val pekerjaEmot = Executors.newSingleThreadExecutor { Thread(it, "suara-emot").apply { isDaemon = true } }
+
+    /** Siapkan suara emot yang sebentar lagi mungkin dipakai, supaya tidak telat saat ditekan. */
+    fun siapkanEmot(daftar: List<Pair<Emot, SuaraMuka?>>) = pekerjaEmot.execute { daftar.forEach { (e, s) -> bunyiEmot?.ambil(e, s) } }
+
+    fun emot(e: Emot, suara: SuaraMuka?, keras: Float = 1f, geser: Float = 0f) = pekerjaEmot.execute {
+        bunyiEmot?.ambil(e, suara)?.let { pencampur?.bunyikan(it.data, it.laju, keras, geser) }
+    }
+
+    /** Keras-pelannya suara emot, 30 kali per detik; `null` kalau emotnya tidak bersuara mulut. */
+    fun mulutEmot(e: Emot, suara: SuaraMuka?): FloatArray? = bunyiEmot?.mulut(e, suara)
 
     private companion object {
         const val BLOK = 192

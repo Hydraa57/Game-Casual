@@ -31,13 +31,15 @@ import com.pixelmatrix.game.layar.LayarMisi
 import com.pixelmatrix.game.layar.LayarPengaturan
 import com.pixelmatrix.game.layar.LayarStatistik
 import com.pixelmatrix.game.layar.LayarTentang
+import com.pixelmatrix.game.layar.LayarWajah
+import com.pixelmatrix.game.layar.TabKoleksi
 import com.pixelmatrix.game.online.LayarOnline
 import com.pixelmatrix.game.solo.LayarSolo
 import com.pixelmatrix.game.suara.Suasana
 import com.pixelmatrix.game.tema.LocalTema
 
 enum class Rute {
-    BERANDA, KLASIK, HARIAN, KILAT, DUEL, ONLINE, MISI, KOLEKSI, STATISTIK, PENGATURAN, AKUN, PERINGKAT, CARA_MAIN, TENTANG, DUKUNG;
+    BERANDA, KLASIK, HARIAN, KILAT, DUEL, ONLINE, MISI, KOLEKSI, STATISTIK, PENGATURAN, AKUN, PERINGKAT, CARA_MAIN, TENTANG, DUKUNG, WAJAH;
 
     /** Layar bermain mengurus musik dan tombol kembalinya sendiri. */
     val bermain: Boolean get() = this == KLASIK || this == HARIAN || this == KILAT || this == DUEL || this == ONLINE
@@ -75,6 +77,9 @@ fun Aplikasi(
         buka(when (m) { Mode.HARIAN -> Rute.HARIAN; Mode.KILAT -> Rute.KILAT; Mode.ONLINE -> Rute.ONLINE; else -> Rute.KLASIK })
     }
 
+    // Dari pembuat muka, kembalinya ke tab emot lagi.
+    var tabKoleksi by rememberSaveable { mutableStateOf(TabKoleksi.BENTUK) }
+
     val rute = tumpukan.last()
     LaunchedEffect(rute) { if (!rute.bermain) { alat.suara.redam(false); alat.suara.irama(0, 0.0); alat.suara.suasana(Suasana.MENU) } }
 
@@ -97,7 +102,8 @@ fun Aplikasi(
                     Rute.DUEL -> LayarDuel(::keBeranda)
                     Rute.ONLINE -> LayarOnline(::keBeranda, { keBeranda(); buka(Rute.KILAT) }, { keBeranda(); buka(Rute.AKUN) }, undangan, onUndanganDipakai)
                     Rute.MISI -> LayarMisi(::kembali)
-                    Rute.KOLEKSI -> LayarKoleksi({ buka(Rute.DUKUNG) }, ::kembali)
+                    Rute.KOLEKSI -> LayarKoleksi({ buka(Rute.DUKUNG) }, { tabKoleksi = TabKoleksi.EMOT; buka(Rute.WAJAH) }, tabKoleksi, ::kembali)
+                    Rute.WAJAH -> LayarWajah(::kembali)
                     Rute.STATISTIK -> LayarStatistik({ buka(Rute.AKUN) }, ::kembali)
                     Rute.PENGATURAN -> LayarPengaturan(::kembali, ::buka, onGantiBahasa)
                     // Yang datang dari papan peringkat dikembalikan ke sana begitu akunnya jadi.

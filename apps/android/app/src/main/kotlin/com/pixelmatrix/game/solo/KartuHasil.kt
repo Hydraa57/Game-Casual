@@ -91,6 +91,7 @@ internal fun KartuHasil(h: HasilRonde, sesi: SesiSolo, onKeluar: () -> Unit, onP
         for (p in h.pencapaianBaru) Hadiah(p.ikon, stringResource(p.nama), stringResource(R.string.pencapaian_baru))
         for (x in h.temaTerbuka) Hadiah(Ikon.PALET, stringResource(x.nama), stringResource(R.string.tema_terbuka))
         for (x in h.kulitTerbuka) Hadiah(Ikon.PALET, stringResource(namaKulit(x)), stringResource(R.string.kulit_terbuka))
+        for (x in h.emotTerbuka) Hadiah(Ikon.SENYUM, stringResource(x.nama), stringResource(R.string.emot_terbuka))
     }
 }
 

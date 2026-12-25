@@ -3,6 +3,8 @@ package com.pixelmatrix.game
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.pixelmatrix.engine.PixelKind
+import com.pixelmatrix.game.emot.Emot
+import com.pixelmatrix.game.emot.PilihanEmot
 import com.pixelmatrix.game.online.LayarOnline
 import com.pixelmatrix.game.online.RuangOnline
 import com.pixelmatrix.game.online.Sambungan
@@ -58,7 +60,7 @@ internal class Jempol(val r: RuangOnline, val jeda: Long) {
 /**
  * Main sungguhan melawan game-server asli yang jalan di komputer ini.
  *
- *   pnpm --filter @pixelmatrix/game-server start
+ *   ACCOUNT_API_URL= pnpm --filter @pixelmatrix/game-server start    (kosong: jangan menyentuh akun sungguhan)
  *   ./gradlew :app:testDebugUnitTest --tests '*OnlineTest*' -Dpm.server=http://localhost:3001
  */
 @RunWith(AndroidJUnit4::class)
@@ -229,10 +231,12 @@ class OnlineTest {
         assertTrue(j.putar(10.0) { a.match != null })
         assertTrue(j.putar(200.0, { a.maju(8f); jempol.tekan() }) { a.hasil != null })
         aturan.mainClock.advanceTimeBy(1200)
-        a.kirimReaksi("api")
-        assertTrue("reaksi sendiri kembali lewat server", j.putar(3.0) { a.reaksi[a.saya]?.second == "🔥" })
-        for (i in 1..5) { if (a.reaksi.size > 1) break; a.kirimReaksi("haha"); j.putar(1.4) { a.reaksi.size > 1 } }
-        assertTrue("bot sesekali membalas", a.reaksi.size > 1)
+        a.kirimEmot(PilihanEmot(Emot.API, false))
+        assertTrue("emot sendiri kembali lewat server", j.putar(3.0) { a.emot[a.saya]?.emot == Emot.API })
+        a.kirimEmot(PilihanEmot(Emot.NGAKAK))
+        assertFalse("yang terlalu cepat tidak terkirim", j.putar(0.5) { a.emot[a.saya]?.emot == Emot.NGAKAK })
+        for (i in 1..12) { if (a.emot.size > 1) break; j.putar(2.1) { a.emot.size > 1 }; a.kirimEmot(PilihanEmot(Emot.NGAKAK)) }
+        assertTrue("bot sesekali membalas", a.emot.size > 1)
         aturan.mainClock.advanceTimeBy(420)
         aturan.potretSaja("online-hasil-cari")
         a.tutup()

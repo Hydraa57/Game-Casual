@@ -36,6 +36,12 @@ TAKE NUMBER ONE
 • Scores are recomputed on the server, so cheats don't get in
 • See everyone's ping, and who is lagging, AFK, or offline
 
+SEND EMOTES
+• Laugh, tease, cry, or rage in the middle of a match, with animation and sound
+• Equip your four favorites; some are free, some unlock as you rank up
+• Face Emotes: turn your photo into a pixel face that laughs and teases, with a male or female voice. The photo never leaves your phone
+• Too noisy? Turn off other players' emotes with one tap
+
 THINGS TO COLLECT
 • 5 pixel shapes: Candy, Retro, Crystal, Marble, Neon
 • 6 color themes
@@ -50,13 +56,13 @@ EASY TO LIVE WITH
 • A setting to reduce motion on screen
 • English and Indonesian
 
-Free, with a small ad banner on the home and results screens, never in the middle of a game. You only need an account to join the leaderboards, and it takes just a name, no email or phone number. Special skins (Donut, Batik, Planet) and a remove-ads pack are there to buy if you like. Skins only change the look, so nobody can pay to win.
+Free, with a small ad banner on the home and results screens, never in the middle of a game. You only need an account to join the leaderboards, and it takes just a name, no email or phone number. Special skins (Donut, Batik, Planet), the Party Pack, Face Emotes, and a remove-ads pack are there to buy if you like. Skins and emotes are just for style, so nobody can pay to win.
 ```
 
 ## What's new (max 500)
 
 ```
-Classic is now fast from the very first second! More pixels, quicker levels, and a bonus stage every three levels: Gold Rain, Clean Sweep, and Memory Pads. Your lives are safe during bonus stages.
+Now you can tease your opponents! Send emotes that move and make noise in the middle of a match: laughing, shocked, crying, and more. Pick your four favorites in Collection, and rank up to unlock new ones.
 
-The rules are new, so the Classic leaderboard starts from zero. Go take number 1.
+Also new: Face Emotes. Your photo becomes a pixel face that laughs, teases, and rages, ready to send to friends in your room.
 ```

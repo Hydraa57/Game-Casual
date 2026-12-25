@@ -87,6 +87,10 @@ data class Setelan(
     val bahasa: String = "",
     val nama: String = "",
     val avatar: String = "fox",
+    /** Isi baki emot, lihat `PilihanEmot.kunci`; kosong berarti bawaannya. */
+    val emot: List<String> = emptyList(),
+    /** Emot dari pemain lain ditampilkan dan dibunyikan. */
+    val emotLawan: Boolean = true,
 )
 
 /** Pangkat pemain: naik dari XP, dan membuka tema serta bentuk pixel yang gratis. */

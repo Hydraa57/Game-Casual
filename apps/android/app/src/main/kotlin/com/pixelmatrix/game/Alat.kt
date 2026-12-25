@@ -10,10 +10,12 @@ import com.pixelmatrix.game.akun.Akun
 import com.pixelmatrix.game.data.Gudang
 import com.pixelmatrix.game.data.Pencapaian
 import com.pixelmatrix.game.data.Pencatat
+import com.pixelmatrix.game.emot.GudangEmot
 import com.pixelmatrix.game.gambar.Kulit
 import com.pixelmatrix.game.iklan.Iklan
 import com.pixelmatrix.game.suara.Getar
 import com.pixelmatrix.game.suara.Suara
+import com.pixelmatrix.game.toko.Produk
 import com.pixelmatrix.game.toko.Toko
 import com.pixelmatrix.game.toko.TokoPlay
 import com.pixelmatrix.game.toko.TokoUji
@@ -26,6 +28,7 @@ class Alat(private val context: Context, akunTiruan: Akun? = null) {
     val getar = Getar(context)
     val toko: Toko = if (BuildConfig.TOKO_UJI) TokoUji(context) else TokoPlay(context)
     val iklan = Iklan(context, toko)
+    val emot = GudangEmot(context, gudang, toko)
     val akun = akunTiruan ?: Handler(Looper.getMainLooper()).let { h -> Akun(File(context.filesDir, "akun.json"), BuildConfig.AKUN, { h.post(it) }) }
 
     init {
@@ -36,7 +39,10 @@ class Alat(private val context: Context, akunTiruan: Akun? = null) {
             gudang.ubah { p -> Pencatat.catatPeringkat(p, peringkat, peserta).also { capai = it.second }.first }
             capai
         }
-        toko.onTerbeli = { p -> Kulit.milik(p)?.let { k -> gudang.ubahSetelan { it.copy(kulit = k) } } }
+        toko.onTerbeli = { p ->
+            Kulit.milik(p)?.let { k -> gudang.ubahSetelan { it.copy(kulit = k) } }
+            if (p == Produk.EMOT_HEBOH) emot.pasangHeboh()
+        }
     }
 
     /** Bentuk pixel yang benar-benar dipakai; yang berbayar hanya selama masih dimiliki. */

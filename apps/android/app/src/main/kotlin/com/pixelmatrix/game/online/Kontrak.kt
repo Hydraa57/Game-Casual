@@ -50,12 +50,20 @@ data class KeadaanRoom(
 @Serializable data class PesanChat(val id: String, val playerId: String, val nickname: String, val avatar: String, val text: String)
 
 @Serializable
-data class Masuk(val roomCode: String, val playerId: String, val roomState: KeadaanRoom, val sessionKey: String, val chat: List<PesanChat> = emptyList())
+data class Masuk(
+    val roomCode: String,
+    val playerId: String,
+    val roomState: KeadaanRoom,
+    val sessionKey: String,
+    val chat: List<PesanChat> = emptyList(),
+    /** Muka pixel milik orang yang sudah lebih dulu di room, per ID pemain. */
+    val faces: Map<String, String> = emptyMap(),
+)
 
-/** Reaksi sesudah match; daftarnya tetap, sama dengan `REACTION_IDS` di server. */
-val REAKSI: Map<String, String> = linkedMapOf("haha" to "😂", "jempol" to "👍", "api" to "🔥", "kaget" to "😱", "nangis" to "😭")
+/** [face]: pakai muka pixel pengirimnya, yang sudah dikirim lewat `player:face`. */
+@Serializable data class EmotKirim(val playerId: String, val emote: String, val face: Boolean = false)
 
-@Serializable data class ReaksiMasuk(val playerId: String, val reaction: String)
+@Serializable data class WajahKirim(val playerId: String, val face: String? = null)
 
 /** Keadaan antrean cari lawan. */
 @Serializable data class Antrean(val players: Int = 1, val startsInMs: Long = 0)

@@ -48,7 +48,7 @@ Tes juga menggambar tiap layar ke `app/build/potret/`. Tes main bareng butuh
 game-server yang jalan, kalau tidak ia dilewati:
 
 ```bash
-pnpm --filter @pixelmatrix/game-server dev
+ACCOUNT_API_URL= pnpm --filter @pixelmatrix/game-server dev    # kosong: jangan menyentuh akun sungguhan
 ./gradlew :app:testDebugUnitTest --tests '*OnlineTest*' -Dpm.server=http://localhost:3001
 ```
 
@@ -69,6 +69,22 @@ dihitung di HP.
 
 `SuaraTest` merender semua suasana ke `app/build/suara/*.wav` dan menjaga
 kerasnya: sekitar -17 LUFS di volume bawaan, tanpa puncak yang pecah.
+
+Suara emot yang bermulut (ketawa, nangis, meledek; cowok, cewek, dan Piko) dibuat
+dengan ElevenLabs. Sumbernya di `alat/suara-emot/`, dirakit jadi
+`assets/suara/emot.bin` lewat `python3 alat/rakit-suara-emot.py`. Berkas itu juga
+menyimpan keras-pelannya, yang dipakai mulut emotnya. Bunyi emot lainnya dirakit di
+HP (`SuaraEmot.kt`).
+
+## Emot Wajah
+
+`emot/Foto.kt` membaca satu foto pilihan pemain, `PengubahMuka` mengubahnya jadi
+64×64 kotak, dan `TopengMuka` menggerakkannya. Letak mata selalu di kolom 24 dan 40,
+baris 32; baris mulutnya ikut tersimpan. Bentuk byte-nya harus sama dengan `FACE_*`
+di `packages/shared/src/constants/game.ts`.
+
+Potret untuk tes dan muka contoh di toko adalah karangan (`alat/potret-uji.py`),
+bukan foto orang.
 
 ## Toko dan iklan
 

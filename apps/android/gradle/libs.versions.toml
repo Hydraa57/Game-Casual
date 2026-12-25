@@ -3,6 +3,7 @@ agp = "9.5.3"
 kotlin = "2.4.21"
 composeBom = "2026.06.01"
 activity = "1.12.4"
+exifinterface = "1.4.2"
 core = "1.18.0"
 splash = "1.2.0"
 lifecycle = "2.10.0"
@@ -25,6 +26,7 @@ compose-animation = { module = "androidx.compose.animation:animation" }
 compose-test-junit4 = { module = "androidx.compose.ui:ui-test-junit4" }
 compose-test-manifest = { module = "androidx.compose.ui:ui-test-manifest" }
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+exifinterface = { module = "androidx.exifinterface:exifinterface", version.ref = "exifinterface" }
 core-ktx = { module = "androidx.core:core-ktx", version.ref = "core" }
 core-splash = { module = "androidx.core:core-splashscreen", version.ref = "splash" }
 lifecycle-compose = { module = "androidx.lifecycle:lifecycle-runtime-compose", version.ref = "lifecycle" }

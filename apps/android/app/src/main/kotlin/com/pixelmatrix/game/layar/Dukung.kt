@@ -107,9 +107,11 @@ private fun Manfaat(ikon: PolaPixel, nama: String, isi: String) {
     }
 }
 
+private var terakhirDibeli by mutableStateOf<Produk?>(null)
+
 /** Tombol dengan harga dari Google. Tanpa harga, tidak ada yang bisa dibeli. */
 @Composable
-private fun TombolBeli(p: Produk, ajakan: String) {
+internal fun TombolBeli(p: Produk, ajakan: String) {
     val toko = LocalAlat.current.toko
     val layar = LocalActivity.current
     val harga = toko.harga[p]
@@ -123,7 +125,7 @@ private fun TombolBeli(p: Produk, ajakan: String) {
                 toko.status == StatusToko.MENYAMBUNG -> stringResource(R.string.toko_menyambung)
                 else -> stringResource(R.string.toko_tutup)
             },
-            { if (layar != null) toko.beli(layar, p) },
+            { terakhirDibeli = p; if (layar != null) toko.beli(layar, p) },
             Modifier.fillMaxWidth(), ikon = Ikon.HATI.takeIf { p == Produk.DUKUNG }, besar = true,
             aktif = harga != null && !menunggu,
         )
@@ -131,9 +133,11 @@ private fun TombolBeli(p: Produk, ajakan: String) {
     }
 }
 
+/** Kabar pembayaran. Dengan [untuk], hanya kalau tombol barang itulah yang terakhir ditekan. */
 @Composable
-private fun BarisKabar() {
+internal fun BarisKabar(untuk: Produk? = null) {
     val kabar = LocalAlat.current.toko.kabar ?: return
+    if (untuk != null && terakhirDibeli != untuk) return
     val isi = when (kabar) {
         Kabar.TERBELI -> R.string.kabar_terbeli
         Kabar.TERTUNDA -> R.string.kabar_tertunda

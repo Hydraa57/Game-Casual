@@ -117,7 +117,7 @@ android {
                 it.maxHeapSize = "2g"
                 it.systemProperty("robolectric.graphicsMode", "NATIVE")
                 it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
-                for (nama in listOf("pm.server", "pm.toko", "pm.tulis", "pm.akun", "robolectric.dependency.repo.url", "robolectric.dependency.repo.id")) {
+                for (nama in listOf("pm.server", "pm.toko", "pm.tulis", "pm.akun", "pm.contoh", "robolectric.dependency.repo.url", "robolectric.dependency.repo.id")) {
                     providers.systemProperty(nama).orNull?.let { nilai -> it.systemProperty(nama, nilai) }
                 }
             }
@@ -154,6 +154,7 @@ dependencies {
     implementation(libs.compose.foundation)
     implementation(libs.compose.animation)
     implementation(libs.activity.compose)
+    implementation(libs.exifinterface)
     implementation(libs.core.ktx)
     implementation(libs.core.splash)
     implementation(libs.lifecycle.compose)

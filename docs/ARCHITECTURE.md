@@ -209,7 +209,14 @@ disimpan cuma SHA-256-nya.
 - **Cari lawan** (`queue:join`) mengumpulkan sampai 4 orang, menunggu 4 detik
   setelah orang kedua datang, dan memberi bot kalau 12 detik tidak ada siapa pun.
   Room-nya room biasa dengan `quickMatch: true`: tanpa lobby, mulai sendiri.
-  Di room ini chat ditutup; gantinya lima emoji tetap (`match:react`) sesudah match.
+  Di room ini chat ditutup.
+- **Emot** (`match:emote`) dipilih dari daftar tetap (`EMOTE_IDS`) dan bisa dikirim
+  selama match. Server tidak memeriksa kepemilikannya karena emot tidak mengubah
+  jalannya match; yang dibatasi cuma seringnya. `match:react` yang lama masih
+  dilayani untuk aplikasi 1.4.0 ke bawah.
+- **Emot Wajah** (`player:face`) adalah gambar 64×64 kotak dengan 63 warna, selalu
+  3.264 byte. HP yang mengubah fotonya; server hanya memeriksa bentuknya,
+  menyimpannya di memori room, dan menolaknya di room `quickMatch`.
 
 ## 6. Deployment & Skalabilitas
 

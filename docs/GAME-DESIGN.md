@@ -189,6 +189,23 @@ Yang pertama selalu Hujan Emas karena tidak punya aturan yang perlu dipelajari. 
 
 **Tempo 1 tidak boleh diubah lagi.** Server menghitung ulang ronde dari aplikasi 1.3.0 dengannya, dan `replay-android-1.3.json` menjaganya. Kalau temponya perlu diubah, tambahkan tempo 3. Skor tempo 2 punya papan peringkatnya sendiri (`s2-` di `game.scores.period`).
 
+### 4.5 Emot (Android, sejak 1.5.0)
+
+Pemain membawa empat emot, dikirim sekali ketuk dari bawah papan. Aturannya:
+
+- **Tidak pernah menutupi papan atau kartu target.** Emot muncul di celah antara papan skor dan kartu target, tumbuh ke atas. Di layar pendek yang tertutup sebentar hanya papan skornya.
+- **Bisa dimatikan** sekali ketuk dari dalam match. Batasnya satu emot per dua detik.
+- **Emot cuma gaya.** Yang berbayar tidak lebih besar, lebih lama, atau lebih keras; kerasnya semua suara disamakan.
+
+| Cara dapat | Emot |
+|---|---|
+| Gratis | Ngakak, Ngeledek, Jempol, Kaget, Nangis, Berapi |
+| Pangkat | Santai (4), Ngantuk (7), Ngamuk (9), Pusing (11) |
+| Paket Heboh | Penakut, Lemot, Badut, Joget, Tepuk, Dadah |
+| Emot Wajah | Ngakak, Ngeledek, Kaget, Nangis, Santai, Ngamuk, dengan muka dan suara pilihan sendiri |
+
+Muka pemain digerakkan dengan menarik gambarnya sendiri (`TopengMuka.kt`), bukan ditempeli mata kartun, jadi orangnya tetap dikenali di tiap raut.
+
 ## 5. Multiplayer — Papan Rebutan (2–4 pemain)
 
 ### Prinsip
