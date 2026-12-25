@@ -106,6 +106,8 @@ export class Room {
   quickMatch = false;
   /** Beberapa pesan terakhir; hilang bersama room-nya. */
   private readonly chatLog: ChatMessage[] = [];
+  /** Muka pixel yang dipasang pemain untuk emotnya. Hanya di memori, hilang bersama orangnya. */
+  private readonly faces = new Map<string, string>();
 
   constructor(
     code: string,
@@ -387,6 +389,7 @@ export class Room {
    */
   remove(playerId: string): void {
     this.players.delete(playerId);
+    this.faces.delete(playerId);
     if (this.hostId === playerId) {
       // Yang tersambung didahulukan: menyerahkan host ke pemain yang sedang
       // putus akan membuat room macet sampai masa tenggangnya habis.
@@ -516,6 +519,29 @@ export class Room {
 
   recentChat(): readonly ChatMessage[] {
     return [...this.chatLog];
+  }
+
+  // ------------------------------------------------------------------- emot
+
+  /**
+   * Pasang atau lepas muka seorang pemain.
+   *
+   * Ditolak di room cari lawan. Di sana isinya orang yang tidak saling kenal,
+   * jadi gambar buatan pemain tidak pernah boleh lewat, sama seperti teksnya.
+   */
+  setFace(playerId: string, face: string | null): boolean {
+    if (this.quickMatch || !this.players.has(playerId)) return false;
+    if (face === null) this.faces.delete(playerId);
+    else this.faces.set(playerId, face);
+    return true;
+  }
+
+  faceOf(playerId: string): string | undefined {
+    return this.faces.get(playerId);
+  }
+
+  allFaces(): Readonly<Record<string, string>> {
+    return Object.fromEntries(this.faces);
   }
 
   toState(scores: ReadonlyMap<string, { score: number; combo: number }> = new Map()): RoomState {

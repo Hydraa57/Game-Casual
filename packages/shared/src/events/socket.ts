@@ -1,4 +1,4 @@
-import type { ReactionId } from '../constants/game';
+import type { EmoteId, ReactionId } from '../constants/game';
 import type { BotDifficulty } from '../engine/bot';
 import type { Presence } from '../engine/presence';
 import type {
@@ -163,6 +163,8 @@ export interface JoinedRoom {
    * dalam ack, urutannya tidak mungkin salah.
    */
   readonly chat: readonly ChatMessage[];
+  /** Muka pixel yang dipasang pemain lain, kuncinya id pemain. */
+  readonly faces?: Readonly<Record<string, string>>;
 }
 
 /**
@@ -194,6 +196,31 @@ export interface ReactPayload {
 }
 
 export interface ReactionPayload extends ReactPayload {
+  readonly playerId: string;
+}
+
+export interface SendEmotePayload {
+  readonly emote: EmoteId;
+  /** Pakai muka pemain sendiri; diabaikan kalau ia belum memasangnya di room ini. */
+  readonly face?: boolean;
+}
+
+export interface EmotePayload {
+  readonly playerId: string;
+  readonly emote: EmoteId;
+  readonly face: boolean;
+}
+
+export interface SetFacePayload {
+  /** Muka pixel dalam base64 (lihat `FACE_BYTES`), atau `null` untuk melepasnya. */
+  readonly face: string | null;
+}
+
+export interface FacePayload extends SetFacePayload {
+  readonly playerId: string;
+}
+
+export interface ReportFacePayload {
   readonly playerId: string;
 }
 
@@ -463,6 +490,12 @@ export interface ClientToServerEvents {
   'game:requestResync': (ack: (result: Ack<ResyncPayload | null>) => void) => void;
   /** Hanya didengar di layar hasil. Yang kecepatan diabaikan diam-diam. */
   'match:react': (payload: ReactPayload) => void;
+  /** Kirim emot, selama match atau di layar hasil. Yang kecepatan diabaikan diam-diam. */
+  'match:emote': (payload: SendEmotePayload) => void;
+  /** Pasang muka sendiri untuk room ini. Ditolak di room cari lawan: isinya orang asing. */
+  'player:face': (payload: SetFacePayload, ack: (result: Ack<null>) => void) => void;
+  /** Laporkan muka orang lain. Gambarnya diambil dari catatan server, bukan dari pelapornya. */
+  'face:report': (payload: ReportFacePayload, ack: (result: Ack<null>) => void) => void;
   /**
    * Kirim pesan ke lobby.
    *
@@ -519,7 +552,10 @@ export interface ServerToClientEvents {
   /** Lawan ketemu. Isinya sama dengan balasan `room:join`; match mulai sendiri. */
   'queue:matched': (payload: JoinedRoom) => void;
   'chat:message': (message: ChatMessage) => void;
+  /** Untuk aplikasi 1.4.0 ke bawah; yang baru memakai `match:emote`. */
   'match:reaction': (payload: ReactionPayload) => void;
+  'match:emote': (payload: EmotePayload) => void;
+  'player:face': (payload: FacePayload) => void;
   /**
    * Server akan mati sebentar lagi (deploy ulang / restart).
    *

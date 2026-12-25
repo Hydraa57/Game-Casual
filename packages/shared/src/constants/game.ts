@@ -596,6 +596,61 @@ export const REACTION_RATE_WINDOW_MS = 4000;
 export const BOT_REACTION_DELAY_MS = 900;
 
 /**
+ * Emot bergambar dan bersuara, bisa dikirim selama match maupun sesudahnya.
+ *
+ * Lima yang pertama sama dengan `REACTION_IDS`: aplikasi 1.4.0 ke bawah hanya
+ * mengenal yang itu. Daftarnya tetap dan gambarnya ada di aplikasi, jadi tidak
+ * ada yang bisa diselipkan pemain di sini. Siapa yang sudah membuka atau membeli
+ * emot mana diperiksa di HP; server tidak ikut campur karena emot tidak mengubah
+ * jalannya match.
+ */
+export const EMOTE_IDS = [
+  ...REACTION_IDS,
+  'ledek',
+  'santai',
+  'ngantuk',
+  'ngamuk',
+  'pusing',
+  'ayam',
+  'siput',
+  'badut',
+  'joget',
+  'tepuk',
+  'dadah',
+] as const;
+export type EmoteId = (typeof EMOTE_IDS)[number];
+
+/** Emot yang bisa memakai muka pemain sendiri. */
+export const FACE_EMOTE_IDS = ['haha', 'ledek', 'nangis', 'ngamuk', 'kaget', 'santai'] as const;
+
+/** Yang dipakai bot untuk membalas: hanya yang gratis. */
+export const BOT_EMOTE_IDS = ['haha', 'jempol', 'api', 'kaget', 'nangis', 'ledek'] as const;
+
+/** Lebih ketat dari reaksi: yang ini muncul di tengah orang sedang main. */
+export const EMOTE_RATE_MAX = 4;
+export const EMOTE_RATE_WINDOW_MS = 8000;
+
+/**
+ * Muka pixel: 64x64 kotak, 63 warna.
+ *
+ * Tiga byte kepala (versi, suara cowok atau cewek, baris mulut), 63 warna RGB, lalu
+ * enam bit per kotak (0 = tembus pandang). Ukurannya selalu persis sama, jadi yang
+ * bentuknya lain langsung ditolak. Foto aslinya tidak pernah sampai ke server:
+ * yang dikirim HP sudah berupa kotak-kotak.
+ */
+export const FACE_SIZE = 64;
+export const FACE_COLORS = 63;
+export const FACE_VERSION = 1;
+/** Baris mulutnya; jaraknya dari mata beda-beda tiap orang. */
+export const FACE_MOUTH_MIN = 42;
+export const FACE_MOUTH_MAX = 56;
+export const FACE_BYTES = 3 + FACE_COLORS * 3 + (FACE_SIZE * FACE_SIZE * 6) / 8;
+/** Panjang muka dalam base64; habis dibagi tiga, jadi tidak pernah ada `=`. */
+export const FACE_LENGTH = (FACE_BYTES / 3) * 4;
+/** Laporan muka disimpan di tabel yang sama dengan laporan pesan, dengan awalan ini. */
+export const FACE_REPORT_PREFIX = 'wajah:';
+
+/**
  * Target skor multiplayer, diukur bukan ditebak.
  *
  * Angka lama (100/150/200) membuat match selesai dalam 23 detik di level 2 —

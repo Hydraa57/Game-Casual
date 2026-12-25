@@ -1,11 +1,16 @@
 import type { Server, Socket } from 'socket.io';
 import { randomUUID } from 'node:crypto';
 import {
+  BOT_EMOTE_IDS,
   BOT_REACTION_DELAY_MS,
   CHAT_RATE_MAX,
   CHAT_RATE_WINDOW_MS,
   CHAT_REPORT_MAX,
   CHAT_REPORT_WINDOW_MS,
+  EMOTE_RATE_MAX,
+  EMOTE_RATE_WINDOW_MS,
+  FACE_EMOTE_IDS,
+  FACE_REPORT_PREFIX,
   PING_INTERVAL_MS,
   PING_TIMEOUT_MS,
   REACTION_IDS,
@@ -15,6 +20,8 @@ import {
 } from '@pixelmatrix/shared';
 import type {
   ClientToServerEvents,
+  EmoteId,
+  ReactionId,
   ResyncPayload,
   RoomState,
   ServerToClientEvents,
@@ -33,6 +40,8 @@ import {
   chatSchema,
   clickSchema,
   createRoomSchema,
+  emoteSchema,
+  faceSchema,
   joinQueueSchema,
   joinRoomSchema,
   reactSchema,
@@ -41,6 +50,7 @@ import {
   reconnectSchema,
   removeBotSchema,
   reportChatSchema,
+  reportFaceSchema,
   updateSettingsSchema,
 } from './schemas';
 
@@ -155,7 +165,42 @@ const evictions = new Map<string, NodeJS.Timeout>();
  */
 const chatLimiter = new RateLimiter(CHAT_RATE_MAX, CHAT_RATE_WINDOW_MS);
 const reactionLimiter = new RateLimiter(REACTION_RATE_MAX, REACTION_RATE_WINDOW_MS);
+const emoteLimiter = new RateLimiter(EMOTE_RATE_MAX, EMOTE_RATE_WINDOW_MS);
+const faceLimiter = new RateLimiter(5, 60_000);
 const reportLimiter = new RateLimiter(CHAT_REPORT_MAX, CHAT_REPORT_WINDOW_MS);
+
+const isReaction = (emote: EmoteId): emote is ReactionId =>
+  (REACTION_IDS as readonly string[]).includes(emote);
+
+/**
+ * Siarkan satu emot ke seisi room.
+ *
+ * Aplikasi 1.4.0 ke bawah hanya mendengar `match:reaction`, dan hanya punya
+ * tempat menampilkannya di layar hasil. Yang baru mengabaikan event lama itu.
+ */
+function sendEmote(io: GameServer, room: Room, playerId: string, emote: EmoteId, face: boolean) {
+  io.to(room.code).emit('match:emote', { playerId, emote, face });
+  if (isReaction(emote) && room.currentStatus === 'finished') {
+    io.to(room.code).emit('match:reaction', { playerId, reaction: emote });
+  }
+}
+
+/** Kapan bot di room ini terakhir membalas; satu bot yang cerewet itu mengganggu. */
+const botRepliedAt = new WeakMap<Room, number>();
+
+/** Melawan bot tidak harus terasa seperti bicara dengan tembok. */
+function letBotReply(io: GameServer, rooms: RoomManager, room: Room): void {
+  const bots = room.allPlayers().filter((player) => player.bot !== null);
+  const bot = bots[Math.floor(Math.random() * bots.length)];
+  if (bot === undefined || Math.random() < 0.35) return;
+  if (Date.now() - (botRepliedAt.get(room) ?? 0) < EMOTE_RATE_WINDOW_MS / 2) return;
+  botRepliedAt.set(room, Date.now());
+  const emote = BOT_EMOTE_IDS[Math.floor(Math.random() * BOT_EMOTE_IDS.length)]!;
+  setTimeout(() => {
+    if (rooms.byCode(room.code) !== room || room.currentStatus === 'waiting') return;
+    sendEmote(io, room, bot.id, emote, false);
+  }, BOT_REACTION_DELAY_MS);
+}
 
 /**
  * Pasang handler yang tidak bisa menjatuhkan proses.
@@ -234,6 +279,7 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
           roomState: stateOf(room, match),
           sessionKey: seat.sessionKey,
           chat: room.recentChat(),
+          faces: room.allFaces(),
         }),
       );
       broadcastState(room);
@@ -275,6 +321,7 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
           roomState: stateOf(result.room, match),
           sessionKey: seat.sessionKey,
           chat: result.room.recentChat(),
+          faces: result.room.allFaces(),
         }),
       );
       broadcastState(result.room);
@@ -354,6 +401,7 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
         roomState: stateOf(room, match),
         sessionKey: parsed.data.sessionKey,
         chat: room.recentChat(),
+        faces: room.allFaces(),
       }),
     );
     broadcastState(room);
@@ -375,17 +423,70 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
     const room = roomOfSocket(socket, rooms);
     if (!parsed.success || playerId === undefined || room?.currentStatus !== 'finished') return;
     if (!reactionLimiter.allow(playerId, Date.now())) return;
-    io.to(room.code).emit('match:reaction', { playerId, reaction: parsed.data.reaction });
+    sendEmote(io, room, playerId, parsed.data.reaction, false);
+    letBotReply(io, rooms, room);
+  });
 
-    // Melawan bot tidak harus terasa seperti bicara dengan tembok.
-    const bots = room.allPlayers().filter((player) => player.bot !== null);
-    const bot = bots[Math.floor(Math.random() * bots.length)];
-    if (bot === undefined || Math.random() < 0.35) return;
-    const reaction = REACTION_IDS[Math.floor(Math.random() * REACTION_IDS.length)]!;
-    setTimeout(() => {
-      if (rooms.byCode(room.code) !== room || room.currentStatus !== 'finished') return;
-      io.to(room.code).emit('match:reaction', { playerId: bot.id, reaction });
-    }, BOT_REACTION_DELAY_MS);
+  on(socket, 'match:emote', (payload) => {
+    const parsed = emoteSchema.safeParse(payload);
+    const playerId = seatOf(socket);
+    const room = roomOfSocket(socket, rooms);
+    if (!parsed.success || playerId === undefined || !room) return;
+    // Di lobby sudah ada obrolan; emot baru berarti begitu match-nya mulai.
+    if (room.currentStatus === 'waiting') return;
+    if (!emoteLimiter.allow(playerId, Date.now())) return;
+    const { emote, face } = parsed.data;
+    const withFace =
+      face === true &&
+      room.faceOf(playerId) !== undefined &&
+      (FACE_EMOTE_IDS as readonly string[]).includes(emote);
+    sendEmote(io, room, playerId, emote, withFace);
+    letBotReply(io, rooms, room);
+  });
+
+  on(socket, 'player:face', (payload, ack) => {
+    const parsed = faceSchema.safeParse(payload);
+    const playerId = seatOf(socket);
+    const room = roomOfSocket(socket, rooms);
+    if (!parsed.success || playerId === undefined || !room) {
+      ack(fail('INVALID_PAYLOAD'));
+      return;
+    }
+    if (!faceLimiter.allow(playerId, Date.now())) {
+      ack(fail('RATE_LIMITED'));
+      return;
+    }
+    if (!room.setFace(playerId, parsed.data.face)) {
+      ack(fail('INVALID_PAYLOAD'));
+      return;
+    }
+    socket.to(room.code).emit('player:face', { playerId, face: parsed.data.face });
+    ack(succeed(null));
+  });
+
+  on(socket, 'face:report', (payload, ack) => {
+    const parsed = reportFaceSchema.safeParse(payload);
+    const playerId = seatOf(socket);
+    const room = roomOfSocket(socket, rooms);
+    const target = parsed.success ? room?.get(parsed.data.playerId) : undefined;
+    const face = target && room?.faceOf(target.id);
+    if (!room || !target || face === undefined || target.id === playerId || !playerId) {
+      ack(fail('INVALID_PAYLOAD'));
+      return;
+    }
+    if (!reportLimiter.allow(playerId, Date.now())) {
+      ack(fail('RATE_LIMITED'));
+      return;
+    }
+    void reportChat({
+      message: randomUUID(),
+      nickname: target.nickname,
+      // Awalannya yang membedakan laporan muka dari laporan pesan.
+      text: `${FACE_REPORT_PREFIX}${face}`,
+      sentAt: Date.now(),
+      author: target.userId,
+      reporter: room.get(playerId)?.userId ?? null,
+    }).then((stored) => ack(stored ? succeed(null) : fail('INVALID_PAYLOAD')));
   });
 
   on(socket, 'chat:send', (payload, ack) => {
@@ -823,6 +924,8 @@ function evict(playerId: string, { io, rooms, match, sessions }: HandlerDeps): v
   // pemain — itu kebocoran memori yang tumbuh selama prosesnya hidup.
   chatLimiter.forget(playerId);
   reactionLimiter.forget(playerId);
+  emoteLimiter.forget(playerId);
+  faceLimiter.forget(playerId);
   reportLimiter.forget(playerId);
 
   if (remaining) {

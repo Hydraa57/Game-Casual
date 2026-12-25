@@ -3,6 +3,7 @@ import type { KeyObject } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { FACE_LENGTH, FACE_REPORT_PREFIX } from '../../../packages/shared/src/constants/game';
 import { simulateReplay } from '../../../packages/shared/src/engine/replay.sim';
 import { handle } from './core';
 import type { Database, Deps } from './core';
@@ -341,6 +342,15 @@ describe('laporan chat', () => {
     // Akunnya dihapus: laporannya tinggal, tautannya hilang.
     expect((await call('POST', 'delete', { token: a.token })).status).toBe(200);
     expect((await isi()).find((row) => row.message_id === satu.message)!.author_id).toBeNull();
+  });
+
+  it('laporan muka pixel tersimpan utuh', async () => {
+    await pg.exec('truncate game.chat_reports');
+    const text = `${FACE_REPORT_PREFIX}${'A'.repeat(FACE_LENGTH)}`;
+    expect((await call('POST', 'chat-report', { body: signed(laporan({ text })) })).status).toBe(
+      200,
+    );
+    expect((await isi())[0]!.message).toBe(text);
   });
 
   it('pemain tidak bisa mengirimnya sendiri, dan yang lewat 90 hari dibuang', async () => {

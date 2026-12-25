@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { ChatMessage, ClientToServerEvents, ServerToClientEvents } from '@pixelmatrix/shared';
+import { FACE_BYTES, FACE_LENGTH, FACE_VERSION } from '@pixelmatrix/shared';
+import type {
+  ChatMessage,
+  ClientToServerEvents,
+  EmotePayload,
+  ServerToClientEvents,
+} from '@pixelmatrix/shared';
 import { Server } from 'socket.io';
 import { io as connect } from 'socket.io-client';
 import type { Socket } from 'socket.io-client';
@@ -175,5 +181,137 @@ describe('koneksi dan kursi', () => {
       text: 'dasar g*****',
       author: null,
     });
+  });
+
+  /** Muka pixel yang sah: versi, suara, baris mulut, lalu isi sembarang. */
+  const muka = (isi: number, suara = 0, mulut = 50) => {
+    const data = Buffer.alloc(FACE_BYTES, isi);
+    data.set([FACE_VERSION, suara, mulut]);
+    return data.toString('base64');
+  };
+
+  async function berdua() {
+    const [a, b] = [await client(), await client()];
+    const made = await a.emitWithAck('room:create', { nickname: 'Budi', avatar: 'fox' });
+    if (!made.ok) throw new Error('gagal membuat room');
+    const { roomCode } = made.data;
+    const joined = await b.emitWithAck('room:join', { roomCode, nickname: 'Naya', avatar: 'cat' });
+    if (!joined.ok) throw new Error('gagal bergabung');
+    return { a, b, idA: made.data.playerId, idB: joined.data.playerId, roomCode };
+  }
+
+  it('emot sampai ke lawan saat main, tidak di lobby, dan ada batasnya', async () => {
+    const { a, b, idA, roomCode } = await berdua();
+    const seen: EmotePayload[] = [];
+    const lama: string[] = [];
+    b.on('match:emote', (payload) => seen.push(payload));
+    b.on('match:reaction', ({ reaction }) => lama.push(reaction));
+
+    a.emit('match:emote', { emote: 'ledek' });
+    await wait(40);
+    expect(seen, 'di lobby diabaikan').toEqual([]);
+
+    rooms.byCode(roomCode)!.setStatus('playing');
+    a.emit('match:emote', { emote: 'kasar' as 'ledek' });
+    // Belum memasang muka, jadi permintaannya turun jadi emot biasa.
+    a.emit('match:emote', { emote: 'haha', face: true });
+    for (let i = 0; i < 9; i += 1) a.emit('match:emote', { emote: 'ayam' });
+    await wait(60);
+    expect(seen).toHaveLength(4);
+    expect(seen.slice(0, 2)).toEqual([
+      { playerId: idA, emote: 'haha', face: false },
+      { playerId: idA, emote: 'ayam', face: false },
+    ]);
+    expect(lama, 'aplikasi lama tidak menampilkannya di tengah match').toEqual([]);
+  });
+
+  it('di layar hasil, aplikasi lama dan baru saling melihat', async () => {
+    const { a, b, idA, idB, roomCode } = await berdua();
+    rooms.byCode(roomCode)!.setStatus('finished');
+    const diB: string[] = [];
+    const diA: EmotePayload[] = [];
+    b.on('match:reaction', ({ playerId, reaction }) => diB.push(`${playerId}:${reaction}`));
+    a.on('match:emote', (payload) => diA.push(payload));
+
+    a.emit('match:emote', { emote: 'haha' });
+    a.emit('match:emote', { emote: 'badut' });
+    await wait(40);
+    expect(diB, 'yang tidak dikenal aplikasi lama tidak dikirim ke sana').toEqual([`${idA}:haha`]);
+
+    diA.length = 0;
+    b.emit('match:react', { reaction: 'api' });
+    await wait(40);
+    expect(diA).toEqual([{ playerId: idB, emote: 'api', face: false }]);
+  });
+
+  it('muka sendiri dikirim ke teman seroom, termasuk yang datang belakangan', async () => {
+    const { a, b, idA, roomCode } = await berdua();
+    const diB: (string | null)[] = [];
+    b.on('player:face', ({ playerId, face }) => {
+      expect(playerId).toBe(idA);
+      diB.push(face);
+    });
+    for (const rusak of [
+      '',
+      'x'.repeat(FACE_LENGTH + 1),
+      '!'.repeat(FACE_LENGTH),
+      'A'.repeat(FACE_LENGTH),
+      muka(7, 0, 41),
+      muka(7, 0, 57),
+      muka(1, 2),
+    ]) {
+      expect((await a.emitWithAck('player:face', { face: rusak })).ok, rusak.slice(0, 5)).toBe(
+        false,
+      );
+    }
+    expect((await a.emitWithAck('player:face', { face: muka(7) })).ok).toBe(true);
+    await wait(30);
+    expect(diB).toEqual([muka(7)]);
+
+    const c = await client();
+    const telat = await c.emitWithAck('room:join', { roomCode, nickname: 'Raka', avatar: 'owl' });
+    expect(telat.ok && telat.data.faces).toEqual({ [idA]: muka(7) });
+
+    rooms.byCode(roomCode)!.setStatus('playing');
+    const seen: EmotePayload[] = [];
+    b.on('match:emote', (payload) => seen.push(payload));
+    a.emit('match:emote', { emote: 'ledek', face: true });
+    a.emit('match:emote', { emote: 'ayam', face: true });
+    await wait(40);
+    expect(
+      seen.map((payload) => payload.face),
+      'ayam tidak punya versi muka',
+    ).toEqual([true, false]);
+
+    expect((await a.emitWithAck('player:face', { face: null })).ok).toBe(true);
+    expect(rooms.byCode(roomCode)!.faceOf(idA)).toBeUndefined();
+  });
+
+  it('orang asing dari cari lawan tidak pernah menerima muka', async () => {
+    const { a, b, roomCode } = await berdua();
+    const room = rooms.byCode(roomCode)!;
+    room.quickMatch = true;
+    let sampai = 0;
+    b.on('player:face', () => (sampai += 1));
+    expect((await a.emitWithAck('player:face', { face: muka(3) })).ok).toBe(false);
+    await wait(30);
+    expect(sampai).toBe(0);
+    expect(room.allFaces()).toEqual({});
+  });
+
+  it('laporan muka memakai gambar yang dipegang server', async () => {
+    const { a, b, idA, idB } = await berdua();
+    await a.emitWithAck('player:face', { face: muka(9) });
+    const sent: string[] = [];
+    vi.stubGlobal('fetch', (_url: string, init: { body: string }) => {
+      sent.push((JSON.parse(init.body) as { body: string }).body);
+      return Promise.resolve(new Response('{}'));
+    });
+    expect((await a.emitWithAck('face:report', { playerId: idA })).ok, 'diri sendiri').toBe(false);
+    expect((await a.emitWithAck('face:report', { playerId: idB })).ok, 'tanpa muka').toBe(false);
+    expect((await b.emitWithAck('face:report', { playerId: idA })).ok).toBe(true);
+    vi.unstubAllGlobals();
+    expect(sent).toHaveLength(1);
+    expect(JSON.parse(sent[0]!)).toMatchObject({ nickname: 'Budi', text: `wajah:${muka(9)}` });
   });
 });

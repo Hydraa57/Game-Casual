@@ -9,6 +9,11 @@ import {
   NICKNAME_MAX_LENGTH,
   NICKNAME_MIN_LENGTH,
   TEAM_IDS,
+  EMOTE_IDS,
+  FACE_LENGTH,
+  FACE_MOUTH_MAX,
+  FACE_MOUTH_MIN,
+  FACE_VERSION,
   REACTION_IDS,
   maskWords,
 } from '@pixelmatrix/shared';
@@ -85,6 +90,30 @@ export const awaySchema = z.object({ away: z.boolean() });
 
 export const setTeamSchema = z.object({ team: z.enum(TEAM_IDS) });
 
+export const reactSchema = z.object({ reaction: z.enum(REACTION_IDS) });
+
+export const emoteSchema = z.object({ emote: z.enum(EMOTE_IDS), face: z.boolean().optional() });
+
+/** Panjangnya harus persis: gambar yang ukurannya lain bukan buatan aplikasinya. */
+export const faceSchema = z.object({
+  face: z
+    .string()
+    .length(FACE_LENGTH)
+    .regex(/^[A-Za-z0-9+/]+$/)
+    .refine((face) => {
+      const [version, voice, mouth = 0] = Buffer.from(face.slice(0, 4), 'base64');
+      return (
+        version === FACE_VERSION &&
+        (voice === 0 || voice === 1) &&
+        mouth >= FACE_MOUTH_MIN &&
+        mouth <= FACE_MOUTH_MAX
+      );
+    })
+    .nullable(),
+});
+
+export const reportFaceSchema = z.object({ playerId: z.string().min(1).max(64) });
+
 /**
  * Kunci sesi untuk mengklaim ulang kursi.
  *
@@ -111,8 +140,6 @@ export const reconnectSchema = z.object({
  *
  * `trim` lalu `min(1)` menutup pesan yang isinya cuma spasi.
  */
-export const reactSchema = z.object({ reaction: z.enum(REACTION_IDS) });
-
 export const chatSchema = z.object({
   text: z
     .string()
