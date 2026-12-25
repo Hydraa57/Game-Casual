@@ -98,6 +98,11 @@ export interface RoomState {
   readonly players: readonly Player[];
   readonly settings: RoomSettings;
   readonly status: RoomStatus;
+  /**
+   * Room hasil cari lawan: match mulai sendiri dan tidak ada lobby untuk
+   * kembali. Tidak ada di room biasa.
+   */
+  readonly quickMatch?: boolean;
 }
 
 /** Satu baris regu di layar hasil match beregu. */

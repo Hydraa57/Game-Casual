@@ -6,11 +6,9 @@ import {
   PING_INTERVAL_MS,
   PING_TIMEOUT_MS,
   RECONNECT_GRACE_MS,
-  verifyPlayerToken,
 } from '@pixelmatrix/shared';
 import type {
   ClientToServerEvents,
-  PlayerIdentity,
   ResyncPayload,
   RoomState,
   ServerToClientEvents,
@@ -20,11 +18,14 @@ import type { Room } from '../rooms/Room';
 import type { SessionRegistry } from '../rooms/sessions';
 import { RateLimiter } from '../game/RateLimiter';
 import { fail, socketError, succeed } from './errors';
+import { identify } from './identity';
+import type { Matchmaker } from './matchmaking';
 import {
   addBotSchema,
   chatSchema,
   clickSchema,
   createRoomSchema,
+  joinQueueSchema,
   joinRoomSchema,
   readySchema,
   setTeamSchema,
@@ -54,6 +55,8 @@ export interface HandlerDeps {
   readonly rooms: RoomManager;
   readonly match: MatchHooks;
   readonly sessions: SessionRegistry;
+  /** Tidak ada berarti server ini tidak melayani cari lawan. */
+  readonly matchmaker?: Matchmaker;
   /**
    * Penunda pengeluaran pemain yang koneksinya putus. Bisa disuntik supaya
    * masa tenggang bisa diuji tanpa benar-benar menunggu 45 detik.
@@ -95,7 +98,7 @@ const seatOf = (socket: GameSocket): string | undefined => (socket.data as Socke
  * dijadikan room secara eksplisit. Tanpa baris ini, setiap pesan pribadi
  * (klik ditolak, tereliminasi) akan terkirim ke ruang kosong.
  */
-function bindSeat(socket: GameSocket, playerId: string): void {
+export function bindSeat(socket: GameSocket, playerId: string): void {
   const data = socket.data as SocketData;
   data.playerId = playerId;
   void socket.join(playerId);
@@ -122,18 +125,6 @@ function stillHere(socket: GameSocket, deps: HandlerDeps): boolean {
   // Dua permintaan yang berdempetan sama-sama lolos dari pembersihan pertama.
   leaveCurrentRoom(socket, deps);
   return true;
-}
-
-/**
- * Identitas terbukti dari token, atau `null` untuk guest.
- *
- * Tanpa `AUTH_SECRET` semua orang dianggap guest — dan itu keadaan yang sah,
- * bukan kegagalan: game harus tetap bisa dimainkan tanpa konfigurasi apa pun.
- */
-async function identify(token: string | undefined): Promise<PlayerIdentity | null> {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret || token === undefined) return null;
-  return verifyPlayerToken(token, secret);
 }
 
 /**
@@ -276,6 +267,38 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
       );
       broadcastState(result.room);
     });
+  });
+
+  /**
+   * Cari lawan acak.
+   *
+   * Balasannya hanya berarti "kamu sudah di antrean". Kursinya baru ada saat
+   * lawannya ketemu, dan itu dikabarkan lewat `queue:matched`.
+   */
+  on(socket, 'queue:join', (payload, ack) => {
+    const parsed = joinQueueSchema.safeParse(payload);
+    if (!parsed.success || !deps.matchmaker) {
+      ack(fail('INVALID_PAYLOAD'));
+      return;
+    }
+    leaveCurrentRoom(socket, deps);
+
+    void identify(parsed.data.playerToken).then((account) => {
+      if (!stillHere(socket, deps)) return;
+      const status = deps.matchmaker?.join({
+        key: socket.id,
+        socket,
+        userId: account?.userId ?? null,
+        nickname: account?.username ?? parsed.data.nickname,
+        avatar: account?.avatar ?? parsed.data.avatar,
+        level: parsed.data.level ?? 1,
+      });
+      ack(status ? succeed(status) : fail('ALREADY_IN_QUEUE'));
+    });
+  });
+
+  on(socket, 'queue:leave', () => {
+    deps.matchmaker?.leave(socket);
   });
 
   /**
@@ -453,7 +476,8 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
 
   on(socket, 'room:backToLobby', () => {
     const room = roomOfSocket(socket, rooms);
-    if (!room || room.currentStatus !== 'finished') return;
+    // Room cari lawan tidak punya lobby: isinya orang asing yang sudah selesai.
+    if (!room || room.quickMatch || room.currentStatus !== 'finished') return;
 
     room.setStatus('waiting');
     room.resetReady();
@@ -596,6 +620,7 @@ export function registerHandlers(socket: GameSocket, deps: HandlerDeps): void {
    * kembali sebelum tenggangnya habis, jadwal itu dibatalkan.
    */
   socket.on('disconnect', () => {
+    deps.matchmaker?.leave(socket);
     const playerId = seatOf(socket);
     const room = playerId === undefined ? undefined : rooms.roomOf(playerId);
     if (playerId === undefined || !room) return;
@@ -734,6 +759,7 @@ function evict(playerId: string, { io, rooms, match, sessions }: HandlerDeps): v
  * setelah itu hanya akan membuat pemain lain menunggu orang yang sudah pamit.
  */
 function leaveCurrentRoom(socket: GameSocket, deps: HandlerDeps): void {
+  deps.matchmaker?.leave(socket);
   const playerId = seatOf(socket);
   if (playerId === undefined) return;
 
@@ -751,6 +777,6 @@ function leaveCurrentRoom(socket: GameSocket, deps: HandlerDeps): void {
   evict(playerId, deps);
 }
 
-function stateOf(room: Room, match: MatchHooks): RoomState {
+export function stateOf(room: Room, match: MatchHooks): RoomState {
   return room.toState(match.scoresOf(room));
 }

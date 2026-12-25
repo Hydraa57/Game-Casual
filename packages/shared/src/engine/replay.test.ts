@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { dailySeed, parseReplay, RANKED_MODES, replayRound } from './replay';
+import type { Replay, ReplayVerdict } from './replay';
+import { simulateReplay } from './replay.sim';
+
+const scoreOf = (verdict: ReplayVerdict): number => {
+  if (!verdict.ok) throw new Error(`ditolak: ${verdict.reason}`);
+  return verdict.result.score;
+};
+const reasonOf = (verdict: ReplayVerdict): string => (verdict.ok ? 'ok' : verdict.reason);
+
+describe('replayRound', () => {
+  it.each(RANKED_MODES)('mode %s: hasil ulangnya sama dengan yang dimainkan', (mode) => {
+    for (const seed of [1, 77, -90210, 2_000_000_000]) {
+      const { replay, state } = simulateReplay({ mode, seed, day: 20_800 + (Math.abs(seed) % 9) });
+      const verdict = replayRound(replay);
+      expect(scoreOf(verdict)).toBe(state.score.score);
+      expect(state.score.score).toBeGreaterThan(200);
+      expect(verdict).toMatchObject({
+        result: { level: state.board.level, bestCombo: state.score.bestCombo },
+      });
+    }
+  });
+
+  it('lanjut dari checkpoint ikut terulang', () => {
+    const { replay, state } = simulateReplay({
+      mode: 'klasik',
+      seed: 5,
+      mistakes: 0.06,
+      maxSeconds: 600,
+      useContinues: true,
+    });
+    const continues = replay.actions.filter((entry, index) => index % 2 === 1 && entry === 0);
+    expect(continues.length).toBeGreaterThan(0);
+    expect(scoreOf(replayRound(replay))).toBe(state.score.score);
+  });
+
+  it('catatan yang diutak-atik ketahuan', () => {
+    const { replay } = simulateReplay({ mode: 'klasik', seed: 9 });
+    const change = (patch: Partial<Replay>): string =>
+      reasonOf(replayRound({ ...replay, ...patch }));
+
+    // Papan lain: ketukan yang sama di sana cuma ngawur, dan skornya ikut jatuh.
+    const elsewhere = replayRound({ ...replay, seed: 10 });
+    expect(elsewhere.ok ? elsewhere.result.score : 0).toBeLessThan(
+      scoreOf(replayRound(replay)) / 3,
+    );
+    // Ketukan diulang supaya poinnya dobel.
+    const [gap, seq] = replay.actions as [number, number];
+    expect(change({ actions: [gap, seq, 0, seq, ...replay.actions.slice(2)] })).toBe(
+      'impossibleAction',
+    );
+    // Lanjut padahal belum kalah, dan ketukan sesudah ronde usai.
+    expect(change({ actions: [1, 0] })).toBe('impossibleAction');
+    expect(change({ ticks: 10 })).toBe('impossibleAction');
+  });
+
+  it('harian harus memakai papan hari itu', () => {
+    const { replay } = simulateReplay({ mode: 'harian', day: 20_812 });
+    expect(reasonOf(replayRound({ ...replay, seed: replay.seed + 1 }))).toBe('wrongSeed');
+    expect(replay.seed).toBe(dailySeed(20_812));
+  });
+
+  it('bot ditolak: reaksinya mustahil untuk manusia', () => {
+    const { replay } = simulateReplay({ mode: 'kilat', reactionMs: 20, mistakes: 0 });
+    expect(reasonOf(replayRound(replay))).toBe('tooReactive');
+  });
+
+  it('ronde 40 menit pun selesai dihitung dengan cepat', () => {
+    const { replay } = simulateReplay({ mode: 'klasik', seed: 3, mistakes: 0, maxSeconds: 2400 });
+    const started = Date.now();
+    expect(replayRound(replay).ok).toBe(true);
+    expect(Date.now() - started).toBeLessThan(2_000);
+  });
+});
+
+describe('parseReplay', () => {
+  const good = { mode: 'klasik', seed: 1, day: 20_812, ticks: 100, actions: [5, 1] };
+
+  it('menerima bentuk yang benar', () => {
+    expect(parseReplay(good)).toEqual(good);
+  });
+
+  it.each([
+    null,
+    'x',
+    { ...good, mode: 'duel' },
+    { ...good, seed: 1.5 },
+    { ...good, day: 3 },
+    { ...good, ticks: 0 },
+    { ...good, ticks: 1e9 },
+    { ...good, actions: [1] },
+    { ...good, actions: [1, -2] },
+    { ...good, actions: ['1', 2] },
+    { ...good, actions: Array.from({ length: 24_002 }, () => 1) },
+  ])('menolak %j', (value) => {
+    expect(parseReplay(value)).toBeNull();
+  });
+});

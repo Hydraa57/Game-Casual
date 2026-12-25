@@ -100,3 +100,15 @@ export { pendingTutorial, TUTORIAL_LEVELS, tutorialForLevel } from './tutorial';
 export type { TutorialTopic } from './tutorial';
 export { bombChance, breakCombo, step } from './step';
 export type { StepResult } from './step';
+export {
+  dailySeed,
+  parseReplay,
+  RANKED_MODES,
+  rankedRules,
+  REPLAY_CONTINUE,
+  REPLAY_MAX_ACTIONS,
+  REPLAY_MAX_TICKS,
+  REPLAY_TICK_MS,
+  replayRound,
+} from './replay';
+export type { RankedMode, Replay, ReplayRejection, ReplayResult, ReplayVerdict } from './replay';

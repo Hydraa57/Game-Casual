@@ -84,6 +84,11 @@ export class Room {
   private hostId: string;
   private settings: RoomSettings;
   private status: RoomStatus = 'waiting';
+  /**
+   * Lahir dari cari lawan, bukan dibuat orang. Isinya orang yang tidak saling
+   * kenal, jadi tidak bisa dimasuki lewat kode dan tidak punya lobby.
+   */
+  quickMatch = false;
   /** Beberapa pesan terakhir; hilang bersama room-nya. */
   private readonly chatLog: ChatMessage[] = [];
 
@@ -482,6 +487,7 @@ export class Room {
       players,
       settings: this.settings,
       status: this.status,
+      ...(this.quickMatch ? { quickMatch: true } : {}),
     };
   }
 }

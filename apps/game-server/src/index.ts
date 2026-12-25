@@ -5,7 +5,9 @@ import type { ClientToServerEvents, ServerToClientEvents } from '@pixelmatrix/sh
 import { Match } from './game/Match';
 import { registerHandlers } from './net/handlers';
 import { createShutdown, guardProcess } from './net/lifecycle';
+import { createMatchmaker } from './net/matchmaking';
 import type { MatchHooks } from './net/handlers';
+import { accountApi, publicMatchKey } from './persistence/accountApi';
 import { hasDatabase, openDatabase } from './persistence/database';
 import { RoomManager } from './rooms/RoomManager';
 import { SessionRegistry } from './rooms/sessions';
@@ -39,7 +41,14 @@ app.get('/health', (_req, res) => {
     // Terlihat di /health supaya tidak perlu menebak apakah env-nya sudah
     // terpasang benar di hosting. `false` bukan error — game tetap jalan.
     persistence: hasDatabase(),
+    waiting: matchmaker.size,
+    accounts: accountApi() !== null,
   });
+});
+
+/** Kunci publik penanda tangan hasil match; dibaca layanan akun. Lihat accountApi.ts. */
+app.get('/match-key', (_req, res) => {
+  res.json(publicMatchKey());
 });
 
 const httpServer = createServer(app);
@@ -103,8 +112,10 @@ const match: MatchHooks = {
   snapshotOf: (room) => matches.get(room.code)?.snapshot() ?? null,
 };
 
+const matchmaker = createMatchmaker(io, { rooms, match, sessions });
+
 io.on('connection', (socket) => {
-  registerHandlers(socket, { io, rooms, match, sessions });
+  registerHandlers(socket, { io, rooms, match, sessions, matchmaker });
 });
 
 httpServer.listen(PORT, '0.0.0.0', () => {
@@ -131,6 +142,7 @@ const shutdown = createShutdown({
     io.emit('server:shutdown');
   },
   stopMatches: () => {
+    matchmaker.close();
     for (const running of matches.values()) running.stop();
     matches.clear();
   },

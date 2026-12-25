@@ -27,6 +27,8 @@ const ERROR_LABEL: Record<RoomErrorCode, string> = {
   NOT_IN_ROOM: 'errNotInRoom',
   RATE_LIMITED: 'errRateLimited',
   INVALID_PAYLOAD: 'errInvalidPayload',
+  // Web belum punya tombol cari lawan, jadi ini tidak pernah tampil di sana.
+  ALREADY_IN_QUEUE: 'errInProgress',
   TEAM_FULL: 'errTeamFull',
   UNEVEN_TEAMS: 'errUnevenTeams',
 };

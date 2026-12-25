@@ -50,12 +50,14 @@ export class RoomManager {
     nickname: string,
     avatar: AvatarId,
     userId: string | null = null,
+    /** Hanya pencari lawan yang boleh mengisi room cari lawan. */
+    fromQueue = false,
   ): JoinResult {
     const code = normalizeRoomCode(rawCode);
     if (!isValidRoomCode(code)) return { ok: false, code: 'ROOM_NOT_FOUND' };
 
     const room = this.rooms.get(code);
-    if (!room) return { ok: false, code: 'ROOM_NOT_FOUND' };
+    if (!room || room.quickMatch !== fromQueue) return { ok: false, code: 'ROOM_NOT_FOUND' };
     // Menyusul di tengah match tidak diizinkan: papannya rebutan, jadi masuk
     // belakangan berarti bermain dengan skor awal yang tidak sebanding.
     if (room.currentStatus !== 'waiting') return { ok: false, code: 'GAME_IN_PROGRESS' };

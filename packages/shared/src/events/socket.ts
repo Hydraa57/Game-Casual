@@ -32,6 +32,8 @@ export type RoomErrorCode =
   | 'NOT_IN_ROOM'
   | 'RATE_LIMITED'
   | 'INVALID_PAYLOAD'
+  /** Akun ini sudah mencari lawan di HP lain. */
+  | 'ALREADY_IN_QUEUE'
   /** Regu tujuan sudah penuh — pindahnya ditolak, pemain tetap di regu lamanya. */
   | 'TEAM_FULL'
   /**
@@ -84,6 +86,26 @@ export interface JoinRoomPayload {
   readonly avatar: AvatarId;
   /** Lihat `CreateRoomPayload.playerToken`. */
   readonly playerToken?: string;
+}
+
+export interface JoinQueuePayload {
+  readonly nickname: string;
+  readonly avatar: AvatarId;
+  /** Lihat `CreateRoomPayload.playerToken`. */
+  readonly playerToken?: string;
+  /**
+   * Pangkat pemain di HP-nya. Hanya memilih seberapa sulit bot yang menemani
+   * kalau tidak ada orang; berbohong di sini cuma mempersulit diri sendiri.
+   */
+  readonly level?: number;
+}
+
+/** Keadaan antrean, dikirim saat masuk dan tiap kali berubah. */
+export interface QueueStatusPayload {
+  /** Berapa orang yang akan bermain bersama, termasuk pemain ini. */
+  readonly players: number;
+  /** Paling lama selama ini lagi match-nya dimulai, dengan atau tanpa orang lain. */
+  readonly startsInMs: number;
 }
 
 export interface UpdateSettingsPayload {
@@ -409,6 +431,9 @@ export interface ClientToServerEvents {
    * reconnect berhasil — kalau server yang mendorong, potretnya bisa tiba
    * sebelum komponen match terpasang dan listener-nya siap, lalu hilang.
    */
+  /** Cari lawan acak. Berhasil diikuti `queue:matched`, tanpa pesan lain dari client. */
+  'queue:join': (payload: JoinQueuePayload, ack: (result: Ack<QueueStatusPayload>) => void) => void;
+  'queue:leave': () => void;
   'game:requestResync': (ack: (result: Ack<ResyncPayload | null>) => void) => void;
   /**
    * Kirim pesan ke lobby.
@@ -454,6 +479,10 @@ export interface ClientToServerEvents {
 
 export interface ServerToClientEvents {
   'room:state': (state: RoomState) => void;
+  /** Isi antrean berubah: ada yang datang, pergi, atau waktunya dihitung ulang. */
+  'queue:status': (payload: QueueStatusPayload) => void;
+  /** Lawan ketemu. Isinya sama dengan balasan `room:join`; match mulai sendiri. */
+  'queue:matched': (payload: JoinedRoom) => void;
   'chat:message': (message: ChatMessage) => void;
   /**
    * Server akan mati sebentar lagi (deploy ulang / restart).

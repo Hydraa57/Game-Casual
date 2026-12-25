@@ -1,0 +1,22 @@
+{
+  "name": "@pixelmatrix/accounts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Akun pemain dan papan peringkat Pixel Matrix, berjalan sebagai Supabase Edge Function",
+  "scripts": {
+    "bundle": "node scripts/bundle.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@pixelmatrix/shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.14",
+    "@types/node": "^22.20.0",
+    "esbuild": "0.28.1",
+    "typescript": "^5.9.3",
+    "vitest": "^4.1.10"
+  }
+}

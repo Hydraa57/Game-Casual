@@ -44,6 +44,8 @@ import type {
 import type { Room } from '../rooms/Room';
 import { BotDriver } from './BotDriver';
 import type { GameServer } from '../net/handlers';
+import { reportOnlineResult } from '../persistence/accountApi';
+import type { OnlineResult } from '../persistence/accountApi';
 import { saveMatch } from '../persistence/matchStore';
 import {
   hasThawed,
@@ -61,6 +63,8 @@ interface PlayerStats {
   avatar: AvatarId;
   /** Akun pemilik, atau null untuk guest. */
   userId: string | null;
+  /** Keluar sebelum match selesai. */
+  left: boolean;
   score: ScoreState;
   /**
    * Waktu (epoch ms) sampai pemain bisa mengetuk lagi setelah nyawanya habis;
@@ -158,6 +162,7 @@ export class Match {
         frozenUntil: 0,
         knockouts: 0,
         eliminated: false,
+        left: false,
         bot: player.bot,
         team,
       });
@@ -229,7 +234,9 @@ export class Match {
     // Ketukannya yang masih ditahan ikut dibuang: pemain yang sudah pergi tidak
     // boleh tiba-tiba merebut pixel 80 ms kemudian.
     this.pendingClicks = this.pendingClicks.filter((entry) => entry.playerId !== playerId);
-    if (!this.players.has(playerId)) return;
+    const leaver = this.players.get(playerId);
+    if (!leaver) return;
+    leaver.left = true;
 
     // Match yang tidak lagi ditonton siapa pun harus berhenti.
     //
@@ -1075,9 +1082,33 @@ export class Match {
         // Yang bertahan SELALU di atas yang tereliminasi, berapa pun skornya.
         // Tanpa ini, "bunuh diri sambil unggul skor" jadi strategi yang menang —
         // dan aturan "main berdua, tereliminasi = kalah" tidak akan terpenuhi.
-        .sort((a, b) => Number(a.eliminated) - Number(b.eliminated) || b.score - a.score)
+        //
+        // Yang pergi sebelum selesai ada di bawah semuanya. Kalau tidak, orang
+        // yang sedang unggul cukup keluar untuk mengakhiri match dan menang.
+        .sort(
+          (a, b) =>
+            Number(this.players.get(a.playerId)?.left) -
+              Number(this.players.get(b.playerId)?.left) ||
+            Number(a.eliminated) - Number(b.eliminated) ||
+            b.score - a.score,
+        )
         .map((entry, index) => ({ ...entry, rank: index + 1 }))
     );
+  }
+
+  /** Siapa mengalahkan siapa, hanya untuk yang punya akun. */
+  private accountResult(ranking: readonly MatchResultEntry[]): OnlineResult {
+    const winningTeam = this.beregu ? this.teamRanking()[0]?.team : null;
+    const won = (entry: MatchResultEntry): boolean => {
+      const stats = this.players.get(entry.playerId);
+      if (stats?.left !== false) return false;
+      return this.beregu ? stats.team === winningTeam : entry.rank === 1;
+    };
+    const accounts = ranking.filter((entry) => typeof entry.userId === 'string');
+    return {
+      winners: accounts.filter(won).map((entry) => entry.userId!),
+      players: accounts.map((entry) => entry.userId!),
+    };
   }
 
   private finish(reason: MatchEndedPayload['reason']): void {
@@ -1117,6 +1148,8 @@ export class Match {
       ranking,
     });
 
+    if (durationMs >= MIN_REPORTED_MATCH_MS) void reportOnlineResult(this.accountResult(ranking));
+
     // Room DITAHAN di `finished`, bukan langsung `waiting`: kalau langsung, client
     // berpindah ke lobby sebelum sempat menampilkan layar hasil. Pemain sendiri
     // yang menutupnya lewat `room:backToLobby`.
@@ -1126,6 +1159,12 @@ export class Match {
     this.onFinished(this.room);
   }
 }
+
+/**
+ * Match yang bubar lebih cepat dari ini tidak dihitung sebagai kemenangan: lawan
+ * yang keluar di detik ketiga belum dikalahkan siapa pun.
+ */
+const MIN_REPORTED_MATCH_MS = 15_000;
 
 /** Salinan teracak — Fisher-Yates. Lihat `driveBots`. */
 function shuffled<T>(items: readonly T[]): T[] {

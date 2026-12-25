@@ -1,0 +1,21 @@
+name: Jaga layanan akun
+
+# Proyek Supabase gratis ditidurkan kalau seminggu tidak ada yang memakainya, dan
+# proyek yang terlalu lama tidur dihapus. Database pertama game ini hilang dengan
+# cara itu. Satu ketukan sehari cukup supaya papan peringkatnya tetap ada walau
+# gamenya sedang sepi, dan run yang merah berarti layanannya memang mati.
+on:
+  schedule:
+    - cron: '20 19 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  ketuk:
+    runs-on: ubuntu-latest
+    steps:
+      - run: >
+          curl --fail --silent --show-error --retry 5 --retry-all-errors --max-time 30
+          -H 'x-region: ap-southeast-1'
+          https://fbolgalkjvhfcafuwyme.supabase.co/functions/v1/game/health

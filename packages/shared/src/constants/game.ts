@@ -489,6 +489,37 @@ export const MIN_PLAYERS_TO_START = 2;
 export const MAX_PLAYERS_LIMIT = 8;
 export const COUNTDOWN_SECONDS = 3;
 
+// ---------------------------------------------------------------------------
+// Cari lawan
+// ---------------------------------------------------------------------------
+
+/**
+ * Empat, sama dengan kepadatan papan yang ditala untuk match biasa. Lebih dari
+ * itu papannya membesar, dan orang asing yang baru bertemu tidak butuh itu.
+ */
+export const QUEUE_MATCH_SIZE = 4;
+
+/**
+ * Setelah dua orang bertemu, tunggu sebentar siapa tahu ada yang ketiga. Pendek
+ * saja: dua orang yang sudah siap main tidak boleh menunggu orang yang mungkin
+ * tidak pernah datang.
+ */
+export const QUEUE_GATHER_MS = 4_000;
+
+/** Menunggu sendirian selama ini berarti memang sepi, dan bot yang menemani. */
+export const QUEUE_ALONE_MS = 12_000;
+
+/** Jeda sebelum hitung mundur, supaya pemain sempat melihat siapa lawannya. */
+export const QUEUE_INTRO_MS = 3_000;
+
+/** Lebih pendek dari room biasa: match dengan orang asing harus cepat selesai. */
+export const QUEUE_ROOM_SETTINGS: RoomSettings = {
+  maxPlayers: QUEUE_MATCH_SIZE,
+  targetScore: 1000,
+  timeLimitSec: 180,
+  teamMode: 'ffa',
+};
+
 export const NICKNAME_MIN_LENGTH = 2;
 export const NICKNAME_MAX_LENGTH = 12;
 

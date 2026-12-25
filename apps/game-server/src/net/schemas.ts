@@ -61,6 +61,13 @@ export const joinRoomSchema = z.object({
   playerToken,
 });
 
+export const joinQueueSchema = z.object({
+  nickname,
+  avatar,
+  playerToken,
+  level: z.number().int().min(1).max(999).optional(),
+});
+
 export const updateSettingsSchema = z.object({
   settings: z.object({
     maxPlayers: z.number().int().min(MIN_PLAYERS_TO_START).max(MAX_PLAYERS_LIMIT).optional(),
