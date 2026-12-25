@@ -7,7 +7,7 @@
     </style>
 
     <style name="Tema.PixelMatrix.Splash" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">@color/nila_tua</item>
+        <item name="windowSplashScreenBackground">@color/hfdz_gelap</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/splash_ikon</item>
         <item name="postSplashScreenTheme">@style/Tema.PixelMatrix</item>
     </style>

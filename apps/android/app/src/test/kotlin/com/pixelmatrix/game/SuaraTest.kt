@@ -174,4 +174,20 @@ class SuaraTest {
         println("beban mixer: ${"%.2f".format(beban * 100)}% satu inti")
         assertTrue("beban $beban", beban < 0.08)
     }
+
+    @Test
+    fun `bunyi logo pembuka tidak lebih keras dari lagunya dan lagunya menyusul`() {
+        val p = Pencampur(sampel)
+        var sudah = false
+        val a = render(p, 5.0) { t ->
+            if (!sudah) { p.bunyikan(KamusEfek.buat(Efek.PEMBUKA), keras = 0.6f); sudah = true }
+            // Tirainya mulai terbuka di 1,75 detik; dari situ lagu menunya masuk.
+            if (t >= 1.75) p.suasana = Suasana.MENU
+        }
+        tulisWav("pembuka", a)
+        val logo = lufs(a.copyOfRange(0, (1.7 * LAJU).toInt() * 2))
+        val lagu = lufs(a.copyOfRange((2.2 * LAJU).toInt() * 2, a.size))
+        println("logo pembuka %.1f LUFS, lagu %.1f LUFS".format(logo, lagu))
+        assertTrue("logo $logo jauh dari lagu $lagu", abs(logo - lagu) < 4)
+    }
 }

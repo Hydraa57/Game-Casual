@@ -151,7 +151,7 @@ object Instrumen {
 /** Seluruh efek suara. Urutan di enum = indeks di [KamusEfek]. */
 enum class Efek {
     KETUK, BENAR, SALAH, BOM, EMAS, NYAWA, NAIK_LEVEL, GANTI_TARGET, HITUNG, MULAI,
-    TAMAT, REKOR, SELESAI, BUKA, REBUT_LAWAN, BEKU, WUSH, ACAK, DEMAM,
+    TAMAT, REKOR, SELESAI, BUKA, REBUT_LAWAN, BEKU, WUSH, ACAK, DEMAM, PEMBUKA,
 }
 
 object KamusEfek {
@@ -202,6 +202,15 @@ object KamusEfek {
             Efek.WUSH -> luncur(180f, 520f, 0.22f, 0.32f)
             Efek.ACAK -> susun(Triple(luncur(300f, 700f, 0.2f, 0.4f), 0f, 1f), Triple(luncur(700f, 300f, 0.2f, 0.4f), 0.14f, 1f))
             Efek.DEMAM -> susun(Triple(luncur(220f, 880f, 0.4f, 0.35f), 0f, 0.9f), Triple(alas(floatArrayOf(392f, 523.25f, 659.25f), 0.8f), 0.2f, 0.6f), Triple(dum(170f, 48f, 0.5f), 0.32f, 0.8f))
+            // Mengikuti naskah di Pembuka.kt: tombol putar menancap di 190 ms, tiga huruf mulai 520 ms.
+            Efek.PEMBUKA -> susun(
+                Triple(luncur(130f, 460f, 0.2f, 0.4f), 0f, 0.7f),
+                Triple(dum(175f, 44f, 0.7f, 1f, 18f), 0.19f, 0.95f), Triple(marimba(261.63f, 0.6f), 0.19f, 0.5f), Triple(tok(700f), 0.19f, 0.5f),
+                Triple(marimba(659.25f), 0.53f, 0.62f), Triple(marimba(783.99f), 0.6f, 0.66f), Triple(marimba(1046.5f, 0.9f), 0.67f, 0.8f),
+                Triple(dum(150f, 66f, 0.3f), 0.67f, 0.45f),
+                Triple(alas(floatArrayOf(261.63f, 329.63f, 392f, 523.25f), 1.3f), 0.5f, 0.42f),
+                Triple(lonceng(1567.98f, 0.8f), 0.87f, 0.2f), Triple(lonceng(2093f, 0.9f), 0.95f, 0.2f),
+            )
         }
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.runtime.Composable
@@ -47,6 +48,7 @@ import com.pixelmatrix.game.komponen.Piko
 import com.pixelmatrix.game.komponen.Teks
 import com.pixelmatrix.game.komponen.Tombol
 import com.pixelmatrix.game.komponen.TombolLembut
+import com.pixelmatrix.game.pembuka.LogoHfdzDev
 import com.pixelmatrix.game.solo.Lapisan
 import com.pixelmatrix.game.solo.PengaturSuara
 import com.pixelmatrix.game.suara.Getaran
@@ -171,6 +173,7 @@ fun LayarTentang(onKembali: () -> Unit) {
             Teks(stringResource(R.string.versi_angka, BuildConfig.VERSION_NAME), badan(15.sp), warna = t.teksRedup)
         }
         Kartu(Modifier.fillMaxWidth()) {
+            LogoHfdzDev(t.teks, t.teksRedup, Modifier.width(132.dp).padding(bottom = 12.dp))
             Teks(stringResource(R.string.dibuat_oleh), judul(17.sp))
             Teks(stringResource(R.string.dibuat_oleh_isi), badan(15.sp), warna = t.teksRedup)
         }

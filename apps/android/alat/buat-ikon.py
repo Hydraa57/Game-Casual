@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Membuat semua ikon dari satu gambar: Piko, pixel kuning yang jadi maskot.
 
-Keluarannya: lapisan ikon adaptif (VectorDrawable), ikon tema monokrom, ikon
-splash, PNG lama untuk Android 7, dan ikon 512 px untuk Play Store.
+Keluarannya: lapisan ikon adaptif (VectorDrawable), ikon tema monokrom, PNG lama
+untuk Android 7, dan ikon 512 px untuk Play Store. Logo pembuatnya (HFDZ Dev)
+ada di buat-logo.py.
 
 Ikon lama (empat kotak merah/biru/kuning/hijau) sengaja tidak dipakai lagi:
 susunannya nyaris sama dengan logo Microsoft, dan itu alasan penolakan Play
@@ -154,7 +155,6 @@ def main():
     tulis(RES / "drawable/ic_launcher_depan.xml", ke_vector(depan))
     tulis(RES / "drawable/ic_launcher_latar.xml", ke_vector(latar))
     tulis(RES / "drawable/ic_launcher_mono.xml", mono())
-    tulis(RES / "drawable/splash_ikon.xml", ke_vector(depan, 192))
     adaptif = (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">\n'

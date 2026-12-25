@@ -34,6 +34,8 @@ class Suara(context: Context) {
     /** Lagu pemain sendiri (Spotify dan kawan-kawan) menang atas musik game. */
     private var musikLain = false
     private var fokusHilang = false
+    /** Selama logo pembuka tampil, lagunya menunggu giliran. */
+    private var tahan = false
     private var permintaanFokus: AudioFocusRequest? = null
 
     private val pendengarFokus = AudioManager.OnAudioFocusChangeListener { perubahan ->
@@ -61,6 +63,14 @@ class Suara(context: Context) {
         terapkan()
     }
 
+    /** Semua bunyi selesai dirakit dan [main] sudah pasti terdengar. */
+    val siap: Boolean get() = pencampur != null
+
+    fun tahanLagu(ya: Boolean) {
+        tahan = ya
+        terapkan()
+    }
+
     fun redam(ya: Boolean) { pencampur?.redam = ya }
 
     fun irama(combo: Int, tegang: Double) {
@@ -74,7 +84,7 @@ class Suara(context: Context) {
         pencampur?.let {
             it.volumeMusik = if (musikLain || fokusHilang) 0f else volumeMusik
             it.volumeEfek = volumeEfek
-            it.suasana = suasana
+            it.suasana = if (tahan) Suasana.DIAM else suasana
         }
     }
 
