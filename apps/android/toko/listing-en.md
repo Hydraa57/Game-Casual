@@ -43,7 +43,7 @@ THINGS TO COLLECT
 • Stats and a chart of your scores
 
 EASY TO LIVE WITH
-• Every mode except Play together works offline
+• Every mode except Find opponents and Play together works offline
 • Each color has its own symbol, which helps if colors are hard to tell apart
 • Vibration, music, and sound effects can be adjusted or turned off
 • A setting to reduce motion on screen

@@ -43,7 +43,7 @@ YANG BISA KAMU KUMPULKAN
 • Statistik dan grafik skormu
 
 NYAMAN DIMAINKAN
-• Semua mode selain Main bareng jalan tanpa internet
+• Semua mode selain Cari lawan dan Main bareng jalan tanpa internet
 • Tiap warna punya simbolnya sendiri, membantu kalau warna susah dibedakan
 • Getaran, musik, dan efek suara bisa diatur atau dimatikan
 • Ada setelan untuk mengurangi gerakan di layar
