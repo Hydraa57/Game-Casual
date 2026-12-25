@@ -156,6 +156,10 @@ ditinjau.
 | Ads, Advertising ID, dan data yang dikumpulkan AdMob | Lihat tabel iklan di bawah |
 | Listing | Salin ulang dari `toko/listing-id.md` dan `listing-en.md` |
 
+Hasil kuesioner 25 Desember 2026: karena ada chat, rating Indonesia (IGRS) naik
+dari 3+ ke 13+. Negara lain tetap untuk semua umur. Target umurnya memang sudah
+13 ke atas.
+
 Aturan konten buatan pengguna, dan tempat jawabannya:
 
 - Laporkan dan bisukan: ketuk pesan orang lain di lobby.
@@ -165,6 +169,9 @@ Aturan konten buatan pengguna, dan tempat jawabannya:
   menolak, bukan cuma tombolnya yang tidak ada.
 
 ## Iklan (sejak 1.3.0) dan toko (belum)
+
+`app-ads.txt` ada di https://hfdz.my.id/app-ads.txt (repo `portofolio`, folder
+`public`), karena AdMob mencarinya di situs developer yang tertulis di listing.
 
 Baris iklan berlaku sejak 1.3.0. Pembelian barang digital dan skin spesial baru
 dijawab di pengiriman yang sama dengan versi pertama yang menjualnya.
