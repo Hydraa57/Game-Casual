@@ -257,6 +257,27 @@ describe('papan peringkat', () => {
     expect((await call('GET', 'board?mode=klasik&period=all')).body.rows).toHaveLength(1);
   });
 
+  it('klasik tempo 2 punya papannya sendiri, dan papan aplikasi lama tidak tersentuh', async () => {
+    const lama = await player('Lama');
+    const baru = await player('Baru');
+    await play(lama.token, { mode: 'klasik', seed: 21 });
+    const sent = await play(baru.token, { mode: 'klasik', pace: 2, seed: 21 });
+    expect(sent.body.me).toMatchObject({ rank: 1, score: sent.body.score });
+
+    const names = async (query: string) =>
+      (await call('GET', `board?mode=klasik${query}`)).body.rows.map(
+        (row: { name: string }) => row.name,
+      );
+    for (const period of ['', '&period=all']) {
+      expect(await names(period)).toEqual(['Lama']);
+      expect(await names(`${period}&pace=2`)).toEqual(['Baru']);
+    }
+    // Mode lain tidak punya tempo kedua, jadi parameternya tidak mengubah apa pun.
+    await play(lama.token, { mode: 'kilat', seed: 21 });
+    const kilat = await call('GET', 'board?mode=kilat&pace=2');
+    expect(kilat.body.total).toBe(1);
+  });
+
   it('harian dipisah per hari dan tidak menerima hari lain', async () => {
     const { token } = await player('Budi');
     expect((await play(token, { mode: 'harian', day: TODAY })).status).toBe(200);

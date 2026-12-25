@@ -14,16 +14,18 @@ import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
   applyClick,
+  bonusPhase,
   canContinue,
-  CLICKS_PER_LEVEL,
+  clicksToReach,
   continueFromCheckpoint,
   createGameState,
+  litPad,
   soloConfig,
   startGame,
   step,
   stroopInkFor,
 } from '../../../../packages/shared/src/index';
-import type { GameEvent, GameState } from '../../../../packages/shared/src/index';
+import type { GameEvent, GameState, Pace } from '../../../../packages/shared/src/index';
 
 const n = (v: number | null) => (v === null ? '-' : String(v));
 
@@ -55,6 +57,18 @@ function tulisEvent(e: GameEvent): string {
       return `G ${e.score}`;
     case 'targetScoreReached':
       return `W ${e.score}`;
+    case 'bonusReady':
+      return `BR ${e.kind} ${e.count}`;
+    case 'bonusStarted':
+      return `BS ${e.kind}`;
+    case 'bonusHit':
+      return `BH ${e.pixelId} ${e.cell.row},${e.cell.col} ${e.points} ${e.hits} ${e.kind} ${e.color}`;
+    case 'bonusMissed':
+      return `BM ${e.pixelId} ${e.cell.row},${e.cell.col}`;
+    case 'bonusEnded':
+      return `BE ${e.kind} ${e.points} ${e.extra} ${e.perfect}`;
+    case 'bonusClosed':
+      return 'BC';
   }
 }
 
@@ -74,7 +88,27 @@ const ringkas = (s: GameState) =>
     s.board.nextSpawnAtMs,
     s.board.pixels.map((p) => `${p.id}@${p.cell.row},${p.cell.col}`).join(' '),
     stroopInkFor(s.board.targetColors, s.board.targetChangesAtMs + s.board.chaosSeed).join('+'),
+    // Hanya di tempo 2, supaya rekaman lama tidak ikut berubah.
+    ...(s.config.pace === 2 ? [ringkasBonus(s)] : []),
   ].join('|');
+
+function ringkasBonus({ bonus: b, board, elapsedMs }: GameState): string {
+  const papan = `${board.debut ?? '-'} ${board.bonusesPlayed} ${board.lastBonus ?? '-'}`;
+  if (b === null) return papan;
+  return [
+    papan,
+    b.kind,
+    bonusPhase(b, elapsedMs),
+    litPad(b, elapsedMs) ?? '-',
+    b.opensAtMs,
+    b.endsAtMs,
+    b.points,
+    b.hits,
+    b.goal,
+    b.color,
+    b.sequence.join('+'),
+  ].join(' ');
+}
 
 interface Skenario {
   nama: string;
@@ -87,6 +121,7 @@ interface Skenario {
   langkah: number;
   /** Peluang salah ketuk per keputusan. */
   salah: number;
+  tempo: Pace;
 }
 
 /** Pengacak pemain, terpisah dari RNG engine. */
@@ -107,6 +142,7 @@ function rekam(k: Skenario) {
       timeLimitMs: k.batasMs,
       targetScore: k.target,
       gridSize: k.grid,
+      pace: k.tempo,
     }),
   });
   const keLevelAwal = (g: GameState): GameState =>
@@ -114,7 +150,7 @@ function rekam(k: Skenario) {
       ? {
           ...g,
           board: { ...g.board, level: k.levelAwal },
-          score: { ...g.score, correctClicks: (k.levelAwal - 1) * CLICKS_PER_LEVEL },
+          score: { ...g.score, correctClicks: clicksToReach(k.levelAwal, k.tempo) },
         }
       : g;
   s = startGame(keLevelAwal(s));
@@ -129,9 +165,12 @@ function rekam(k: Skenario) {
     const baris = r.events.map(tulisEvent);
 
     if (acak() < 0.3 && s.board.pixels.length > 0) {
-      const benar = s.board.pixels.filter((p) =>
-        p.kind === 'normal' ? s.board.targetColors.includes(p.color) : p.kind !== 'bomb',
-      );
+      const { bonus } = s;
+      const benar = s.board.pixels.filter((p) => {
+        if (bonus?.kind === 'memory') return p.id === bonus.sequence[bonus.hits];
+        if (bonus?.kind === 'sweep') return p.color === bonus.color;
+        return p.kind === 'normal' ? s.board.targetColors.includes(p.color) : p.kind !== 'bomb';
+      });
       const pilihan = acak() < k.salah || benar.length === 0 ? s.board.pixels : benar;
       const sasaran =
         acak() < 0.03 ? 'p0' : pilihan[Math.floor(acak() * pilihan.length)]!.id;
@@ -154,7 +193,7 @@ function rekam(k: Skenario) {
   return { ...k, masukan, keluaran };
 }
 
-const dasar = { nyawa: 3, batasMs: null, target: null, grid: 8, langkah: 3500, salah: 0.02 };
+const dasar = { nyawa: 3, batasMs: null, target: null, grid: 8, langkah: 3500, salah: 0.02, tempo: 1 as Pace };
 const skenario: Skenario[] = [
   { nama: 'klasik', seed: 1, levelAwal: 1, ...dasar, langkah: 6000, salah: 0.02 },
   { nama: 'klasik-ceroboh', seed: 20261224, levelAwal: 1, ...dasar, salah: 0.3 },
@@ -173,6 +212,10 @@ const skenario: Skenario[] = [
   { nama: 'kilat', seed: 31337, levelAwal: 3, ...dasar, nyawa: null, batasMs: 60000 },
   { nama: 'harian', seed: 20261225, levelAwal: 4, ...dasar, batasMs: 90000 },
   { nama: 'duel', seed: 2024, levelAwal: 4, ...dasar, grid: 6, batasMs: 60000, target: 120 },
+  { nama: 'tempo2', seed: 140, levelAwal: 1, ...dasar, tempo: 2, langkah: 7000, salah: 0.01 },
+  { nama: 'tempo2-ceroboh', seed: -7, levelAwal: 1, ...dasar, tempo: 2, langkah: 5000, salah: 0.2 },
+  { nama: 'tempo2-tengah', seed: 1404, levelAwal: 8, ...dasar, tempo: 2, langkah: 5000 },
+  { nama: 'tempo2-puncak', seed: 88, levelAwal: 19, ...dasar, tempo: 2, langkah: 5000, salah: 0 },
 ];
 
 const tujuan = fileURLToPath(new URL('../src/test/resources/ronde-emas.json', import.meta.url));
@@ -183,5 +226,5 @@ const hitung = (re: RegExp) => (e.match(re) ?? []).length;
 console.log(
   `${hasil.length} ronde, ${hasil.reduce((a, h) => a + h.langkah, 0)} langkah |`,
   `klaim ${hitung(/\bC p/g)}, salah ${hitung(/wrongColor/g)}, bom ${hitung(/\bB p/g)}, nyawa ${hitung(/\bL p/g)},`,
-  `naik level ${hitung(/\bU \d/g)}, acak ${hitung(/\bH\b/g)}, tamat ${hitung(/\bG \d/g)}, target ${hitung(/\bW \d/g)}`,
+  `naik level ${hitung(/\bU \d/g)}, acak ${hitung(/\bH\b/g)}, babak ${hitung(/\bBE goldRain/g)}+${hitung(/\bBE sweep/g)}+${hitung(/\bBE memory/g)} (sempurna ${hitung(/\bBE \w+ \d+ \d+ true/g)}), tamat ${hitung(/\bG \d/g)}, target ${hitung(/\bW \d/g)}`,
 );

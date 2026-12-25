@@ -1,4 +1,3 @@
-import { CLICKS_PER_LEVEL } from '../constants/index';
 import { applyClick } from './click';
 import {
   canContinue,
@@ -8,6 +7,8 @@ import {
   startGame,
 } from './state';
 import type { GameConfig, GameState } from './state';
+import { clicksToReach } from './pace';
+import type { Pace } from './pace';
 import { step } from './step';
 import { seedFromString } from './rng';
 
@@ -38,6 +39,8 @@ export const RANKED_MODES = ['klasik', 'harian', 'kilat'] as const satisfies rea
 
 export interface Replay {
   readonly mode: RankedMode;
+  /** Tempo yang dipakai aplikasinya. Aplikasi sebelum 1.4.0 tidak mengirimnya: tempo 1. */
+  readonly pace: Pace;
   readonly seed: number;
   /** Nomor hari sejak 1970 menurut kalender pemain; menentukan papan harian. */
   readonly day: number;
@@ -73,7 +76,7 @@ interface ModeRules {
 }
 
 /** Harus sama dengan `AturanMode` di aplikasi Android (SesiSolo.kt). */
-export function rankedRules(mode: RankedMode): ModeRules {
+export function rankedRules(mode: RankedMode, pace: Pace = 1): ModeRules {
   switch (mode) {
     case 'harian':
       return {
@@ -88,7 +91,7 @@ export function rankedRules(mode: RankedMode): ModeRules {
         continues: false,
       };
     case 'klasik':
-      return { config: soloConfig(), startLevel: 1, continues: true };
+      return { config: soloConfig({ pace }), startLevel: 1, continues: true };
   }
 }
 
@@ -103,7 +106,7 @@ function startingAtLevel(state: GameState, level: number): GameState {
   return {
     ...state,
     board: { ...state.board, level },
-    score: { ...state.score, correctClicks: (level - 1) * CLICKS_PER_LEVEL },
+    score: { ...state.score, correctClicks: clicksToReach(level, state.config.pace) },
   };
 }
 
@@ -115,6 +118,9 @@ export function parseReplay(value: unknown): Replay | null {
   if (typeof value !== 'object' || value === null) return null;
   const raw = value as Record<string, unknown>;
   if (!(RANKED_MODES as readonly unknown[]).includes(raw.mode)) return null;
+  // Hanya Klasik yang punya tempo kedua; di mode lain ia berarti catatannya rusak.
+  const pace = raw.pace ?? 1;
+  if (pace !== 1 && !(pace === 2 && raw.mode === 'klasik')) return null;
   if (!isWhole(raw.seed, -(2 ** 31), 2 ** 32 - 1)) return null;
   if (!isWhole(raw.day, 20_000, 80_000)) return null;
   if (!isWhole(raw.ticks, 1, REPLAY_MAX_TICKS)) return null;
@@ -124,6 +130,7 @@ export function parseReplay(value: unknown): Replay | null {
   if (!actions.every((entry) => isWhole(entry, 0, REPLAY_MAX_TICKS))) return null;
   return {
     mode: raw.mode as RankedMode,
+    pace,
     seed: raw.seed,
     day: raw.day,
     ticks: raw.ticks,
@@ -147,7 +154,7 @@ export function replayRound(replay: Replay): ReplayVerdict {
     return { ok: false, reason: 'wrongSeed' };
   }
 
-  const rules = rankedRules(replay.mode);
+  const rules = rankedRules(replay.mode, replay.pace);
   let state = startGame(
     startingAtLevel(createGameState({ seed: replay.seed, config: rules.config }), rules.startLevel),
   );
@@ -185,10 +192,14 @@ export function replayRound(replay: Replay): ReplayVerdict {
     // di papan berarti ronde di HP dan di sini sudah berpisah.
     if (pixel === undefined) return { ok: false, reason: 'impossibleAction' };
 
+    // Di babak bonus tidak ada laju yang terlalu cepat: yang bisa diketuk dibatasi
+    // papannya, dan menepuk hujan emas dengan semua jari memang cara mainnya.
+    const inBonus = state.bonus !== null;
     const before = state.score.correctClicks;
     state = applyClick(state, pixel.id).state;
     if (state.score.correctClicks > before) reactions.push(state.elapsedMs - pixel.spawnedAtMs);
 
+    if (inBonus) continue;
     taps.push(at);
     const oldest = taps[taps.length - BURST_LIMIT];
     if (oldest !== undefined && at - oldest < BURST_WINDOW_TICKS) {
@@ -210,7 +221,7 @@ export function replayRound(replay: Replay): ReplayVerdict {
       score: state.score.score,
       level: state.board.level,
       bestCombo: state.score.bestCombo,
-      correctClicks: state.score.correctClicks - (rules.startLevel - 1) * CLICKS_PER_LEVEL,
+      correctClicks: state.score.correctClicks - clicksToReach(rules.startLevel, rules.config.pace),
       wrongClicks: state.score.wrongClicks,
       durationMs: state.elapsedMs,
     },

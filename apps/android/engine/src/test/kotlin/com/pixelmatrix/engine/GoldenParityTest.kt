@@ -52,9 +52,15 @@ class GoldenParityTest {
         is GameEvent.ComboBroken -> "P ${e.previousCombo}"
         is GameEvent.GameOver -> "G ${e.score}"
         is GameEvent.TargetScoreReached -> "W ${e.score}"
+        is GameEvent.BonusReady -> "BR ${e.kind.id} ${e.count}"
+        is GameEvent.BonusStarted -> "BS ${e.kind.id}"
+        is GameEvent.BonusHit -> "BH ${e.pixelId} ${e.cell.row},${e.cell.col} ${e.points} ${e.hits} ${e.kind.id} ${e.color.id}"
+        is GameEvent.BonusMissed -> "BM ${e.pixelId} ${e.cell.row},${e.cell.col}"
+        is GameEvent.BonusEnded -> "BE ${e.kind.id} ${e.points} ${e.extra} ${e.perfect}"
+        GameEvent.BonusClosed -> "BC"
     }
 
-    private fun digest(s: GameState): String = listOf(
+    private fun digest(s: GameState): String = listOfNotNull(
         statuses[s.status],
         num(s.elapsedMs),
         s.score.score,
@@ -69,7 +75,17 @@ class GoldenParityTest {
         num(s.board.nextSpawnAtMs),
         s.board.pixels.joinToString(" ") { "${it.id}@${it.cell.row},${it.cell.col}" },
         stroopInkFor(s.board.targetColors, s.board.targetChangesAtMs + s.board.chaosSeed).ids(),
+        if (s.config.pace == Pace.DUA) bonusDigest(s) else null,
     ).joinToString("|")
+
+    private fun bonusDigest(s: GameState): String {
+        val board = "${s.board.debut?.id ?: "-"} ${s.board.bonusesPlayed} ${s.board.lastBonus?.id ?: "-"}"
+        val b = s.bonus ?: return board
+        return listOf(
+            board, b.kind.id, b.phase(s.elapsedMs).name.lowercase(), b.litPad(s.elapsedMs) ?: "-",
+            num(b.opensAtMs), num(b.endsAtMs), b.points, b.hits, b.goal, b.color.id, b.sequence.joinToString("+"),
+        ).joinToString(" ")
+    }
 
     @Test
     fun `engine Kotlin menghasilkan ronde yang sama persis dengan engine TypeScript`() {
@@ -89,6 +105,7 @@ class GoldenParityTest {
             startingLives = round.intOrNull("nyawa"),
             timeLimitMs = round.intOrNull("batasMs")?.toDouble(),
             targetScore = round.intOrNull("target"),
+            pace = Pace.entries[round.intOrNull("tempo")!! - 1],
         )
         val startLevel = round.intOrNull("levelAwal")!!
         var state = startGame(createGameState(round.intOrNull("seed")!!, config).startingAtLevel(startLevel))

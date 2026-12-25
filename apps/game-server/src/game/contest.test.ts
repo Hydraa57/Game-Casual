@@ -29,6 +29,7 @@ function multiplayerBoardConfig(): GameConfig {
     startingLives: MP_STARTING_LIVES,
     timeLimitMs: null,
     targetScore: null,
+    pace: 1,
   };
 }
 

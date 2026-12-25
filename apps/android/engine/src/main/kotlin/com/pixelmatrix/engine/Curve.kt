@@ -4,8 +4,6 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 
-fun levelFor(correctClicks: Int): Int = correctClicks / Rules.CLICKS_PER_LEVEL + 1
-
 /** 0 di Lv 1, 1 di Lv 20 ke atas. Semua kesulitan diturunkan dari sini. */
 fun curveProgress(level: Int): Double =
     min(1.0, max(0.0, (level - 1).toDouble() / (Rules.MAX_CURVE_LEVEL - 1)))
@@ -26,12 +24,12 @@ fun activeColors(level: Int): List<PixelColor> {
     return PixelColor.ALL.take(min(PixelColor.ALL.size, Rules.INITIAL_ACTIVE_COLORS + unlocked))
 }
 
-fun targetColorCount(level: Int): Int = if (level >= Rules.DUAL_TARGET_FIRST_LEVEL) 2 else 1
+fun targetColorCount(level: Int, pace: Pace = Pace.SATU): Int = if (level >= pace.dualTargetLevel) 2 else 1
 
-fun bombChance(level: Int): Double {
-    if (level < Rules.BOMB_FIRST_LEVEL) return 0.0
-    val span = max(1, Rules.MAX_CURVE_LEVEL - Rules.BOMB_FIRST_LEVEL)
-    val progress = min(1.0, (level - Rules.BOMB_FIRST_LEVEL).toDouble() / span)
+fun bombChance(level: Int, pace: Pace = Pace.SATU): Double {
+    if (level < pace.bombLevel) return 0.0
+    val span = max(1, Rules.MAX_CURVE_LEVEL - pace.bombLevel)
+    val progress = min(1.0, (level - pace.bombLevel).toDouble() / span)
     return Rules.BOMB_MIN_CHANCE + (Rules.BOMB_MAX_CHANCE - Rules.BOMB_MIN_CHANCE) * progress
 }
 
@@ -64,7 +62,7 @@ fun chaosModifierFor(seed: Int, level: Int): ChaosModifier? {
 
 // -------------------------------------------------------------- stroop
 
-fun isStroopActive(level: Int): Boolean = level >= Rules.STROOP_FIRST_LEVEL
+fun isStroopActive(level: Int, pace: Pace = Pace.SATU): Boolean = level >= pace.stroopLevel
 
 /** Warna tinta kata target. Tidak pernah sama dengan warna target mana pun. */
 fun stroopInkFor(targets: List<PixelColor>, seed: Double): List<PixelColor> {

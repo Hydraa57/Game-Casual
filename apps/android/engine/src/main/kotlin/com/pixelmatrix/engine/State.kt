@@ -11,6 +11,7 @@ data class GameConfig(
     val targetScore: Int? = null,
     /** Mode bertarung waktu tidak menawarkan lanjut dari checkpoint. */
     val continues: Int = Rules.MAX_CONTINUES,
+    val pace: Pace = Pace.SATU,
 )
 
 data class ScoreState(
@@ -33,6 +34,10 @@ data class BoardState(
     val nextPixelSeq: Int,
     val chaosSeed: Int,
     val nextShuffleAtMs: Double,
+    /** Pixel spesial yang baru terbuka dan akan jadi spawn berikutnya. */
+    val debut: PixelKind? = null,
+    val bonusesPlayed: Int = 0,
+    val lastBonus: BonusKind? = null,
 )
 
 data class Checkpoint(val level: Int, val score: Int, val correctClicks: Int)
@@ -45,6 +50,8 @@ data class GameState(
     val score: ScoreState,
     val checkpoint: Checkpoint?,
     val continuesLeft: Int,
+    /** Babak bonus yang sedang berjalan; `null` saat permainan biasa. */
+    val bonus: BonusState? = null,
 )
 
 data class Result(val state: GameState, val events: List<GameEvent>)
@@ -85,7 +92,7 @@ fun GameState.startingAtLevel(level: Int): GameState =
     if (level <= 1) this
     else copy(
         board = board.copy(level = level),
-        score = score.copy(correctClicks = (level - 1) * Rules.CLICKS_PER_LEVEL),
+        score = score.copy(correctClicks = config.pace.clicksToReach(level)),
     )
 
 fun startGame(state: GameState): GameState = when (state.status) {
@@ -115,7 +122,12 @@ fun continueFromCheckpoint(state: GameState): GameState {
         elapsedMs = state.elapsedMs,
         // chaosSeed dipertahankan: modifier per level tidak boleh berubah di
         // tengah ronde hanya karena pemain memakai "lanjut".
-        board = fresh.board.copy(level = checkpoint.level, chaosSeed = state.board.chaosSeed),
+        board = fresh.board.copy(
+            level = checkpoint.level,
+            chaosSeed = state.board.chaosSeed,
+            bonusesPlayed = state.board.bonusesPlayed,
+            lastBonus = state.board.lastBonus,
+        ),
         score = fresh.score.copy(
             score = checkpoint.score,
             correctClicks = checkpoint.correctClicks,
@@ -142,8 +154,12 @@ private fun checkpointFor(state: GameState, level: Int): Checkpoint? {
 fun step(state: GameState, deltaMs: Double): Result {
     if (state.status != GameStatus.RUNNING || deltaMs <= 0) return Result(state, NO_EVENTS)
 
-    val events = ArrayList<GameEvent>(4)
     val elapsedMs = state.elapsedMs + deltaMs
+    // Selama babak bonus, jadwal papan biasa diam di tempatnya.
+    if (state.bonus != null) return Bonus.step(state, state.bonus, elapsedMs)
+
+    val events = ArrayList<GameEvent>(4)
+    val pace = state.config.pace
     val level = state.board.level
     val chaos = chaosModifierFor(state.board.chaosSeed, level)
     var board = state.board
@@ -173,9 +189,9 @@ fun step(state: GameState, deltaMs: Double): Result {
     //    membuka target kedua.
     if (elapsedMs >= board.targetChangesAtMs ||
         board.correctClicksSinceTargetChange >= Rules.TARGET_CHANGE_AFTER_CORRECT_CLICKS ||
-        board.targetColors.size != targetColorCount(level)
+        board.targetColors.size != targetColorCount(level, pace)
     ) {
-        val changed = changeTargets(board, level, elapsedMs)
+        val changed = changeTargets(board, level, elapsedMs, pace)
         events += GameEvent.TargetChanged(changed.targetColors, board.targetColors)
         board = changed
     }
@@ -187,9 +203,10 @@ fun step(state: GameState, deltaMs: Double): Result {
         val lives = score.lives
         val canDropLife = state.config.mode == GameMode.MULTIPLAYER || (lives != null && lives < Rules.MAX_LIVES)
         val rng = Rng(board.rngState)
-        val pixel = spawnPixel(board, level, state.config.gridSize, spawnAt, canDropLife, chaos, rng)
+        val debut = board.debut?.takeIf { it != PixelKind.LIFE || canDropLife }
+        val pixel = spawnPixel(board, level, state.config.gridSize, spawnAt, canDropLife, chaos, rng, pace, debut)
         val factor = if (chaos == ChaosModifier.RUSH) Rules.CHAOS_RUSH_SPAWN_FACTOR else 1.0
-        val nextAt = spawnAt + jsRound(spawnIntervalMs(level) * factor / state.config.spawnCrowdFactor)
+        val nextAt = spawnAt + jsRound(spawnIntervalMs(level) * factor / (state.config.spawnCrowdFactor * pace.crowd(level)))
         board = if (pixel == null) {
             board.copy(nextSpawnAtMs = nextAt)
         } else {
@@ -199,6 +216,7 @@ fun step(state: GameState, deltaMs: Double): Result {
                 rngState = rng.state,
                 nextPixelSeq = board.nextPixelSeq + 1,
                 nextSpawnAtMs = nextAt,
+                debut = if (debut != null) null else board.debut,
             )
         }
         spawned++
@@ -215,9 +233,9 @@ fun step(state: GameState, deltaMs: Double): Result {
     return Result(state.copy(status = status, elapsedMs = elapsedMs, board = board, score = score), events)
 }
 
-private fun changeTargets(board: BoardState, level: Int, elapsedMs: Double): BoardState {
+private fun changeTargets(board: BoardState, level: Int, elapsedMs: Double, pace: Pace): BoardState {
     val colors = activeColors(level)
-    val wanted = minOf(targetColorCount(level), colors.size)
+    val wanted = minOf(targetColorCount(level, pace), colors.size)
     var pool = colors.filter { it !in board.targetColors }
     if (pool.size < wanted) pool = colors
 
@@ -245,6 +263,8 @@ private fun spawnPixel(
     canDropLife: Boolean,
     chaos: ChaosModifier?,
     rng: Rng,
+    pace: Pace,
+    debut: PixelKind?,
 ): Pixel? {
     val occupied = BooleanArray(gridSize * gridSize)
     for (p in board.pixels) occupied[p.cell.row * gridSize + p.cell.col] = true
@@ -252,7 +272,9 @@ private fun spawnPixel(
     if (free.isEmpty()) return null
 
     val cell = rng.pick(free)
-    val kind = pickKind(rng, level, canDropLife, chaos)
+    // Undiannya tetap dijalankan, supaya urutan angka acaknya tidak bergantung pada debut.
+    val drawn = pickKind(rng, level, canDropLife, chaos, pace)
+    val kind = debut ?: drawn
     val color = pickColor(rng, board.targetColors, activeColors(level))
     val base = lifetimeMs(level)
     return Pixel(
@@ -270,19 +292,19 @@ private fun spawnPixel(
 }
 
 /** Urutannya penting: nyawa, lalu emas, lalu bom, seperti versi aslinya. */
-private fun pickKind(rng: Rng, level: Int, canDropLife: Boolean, chaos: ChaosModifier?): PixelKind {
+private fun pickKind(rng: Rng, level: Int, canDropLife: Boolean, chaos: ChaosModifier?, pace: Pace): PixelKind {
     val roll = rng.next()
     var threshold = 0.0
-    if (canDropLife && level >= Rules.LIFE_FIRST_LEVEL) {
+    if (canDropLife && level >= pace.lifeLevel) {
         threshold += Rules.LIFE_CHANCE
         if (roll < threshold) return PixelKind.LIFE
     }
-    if (level >= Rules.GOLD_FIRST_LEVEL) {
+    if (level >= pace.goldLevel) {
         threshold += Rules.GOLD_CHANCE
         if (roll < threshold) return PixelKind.GOLD
     }
     val bombFactor = if (chaos == ChaosModifier.BOMB_RAIN) Rules.CHAOS_BOMB_MULTIPLIER else 1.0
-    threshold += minOf(0.6, bombChance(level) * bombFactor)
+    threshold += minOf(0.6, bombChance(level, pace) * bombFactor)
     return if (roll < threshold) PixelKind.BOMB else PixelKind.NORMAL
 }
 
@@ -321,6 +343,7 @@ fun applyClick(state: GameState, pixelId: String): Result {
 
     if (state.status != GameStatus.RUNNING) return reject(RejectReason.NOT_RUNNING)
     val pixel = state.board.pixels.find { it.id == pixelId } ?: return reject(RejectReason.NOT_FOUND)
+    if (state.bonus != null) return Bonus.click(state, state.bonus, pixel)
     val ratio = remainingRatio(pixel, state.elapsedMs)
     if (ratio <= 0) return reject(RejectReason.TOO_LATE)
 
@@ -397,17 +420,19 @@ private fun applyCorrect(state: GameState, pixel: Pixel, ratio: Double): Result 
         events += GameEvent.LifeGained(pixel.id, lives)
     }
 
-    val previousLevel = levelFor(state.score.correctClicks)
-    val newLevel = levelFor(correctClicks)
+    val pace = state.config.pace
+    val newLevel = pace.levelFor(correctClicks)
+    val leveledUp = newLevel > pace.levelFor(state.score.correctClicks)
     val board = state.board.copy(
         level = if (state.config.mode == GameMode.SOLO) maxOf(state.board.level, newLevel) else state.board.level,
         pixels = state.board.pixels.filter { it.id != pixel.id },
         correctClicksSinceTargetChange = state.board.correctClicksSinceTargetChange + 1,
+        debut = (if (leveledUp) pace.debutAt(newLevel) else null) ?: state.board.debut,
     )
     events += GameEvent.PixelClaimed(
         pixel.id, pixel.cell, points, combo, comboMultiplier(combo), score.score, pixel.kind, pixel.color,
     )
-    if (newLevel > previousLevel) events += GameEvent.LevelUp(newLevel)
+    if (leveledUp) events += GameEvent.LevelUp(newLevel)
 
     var status = state.status
     if (state.config.targetScore != null && score.score >= state.config.targetScore) {
@@ -415,8 +440,15 @@ private fun applyCorrect(state: GameState, pixel: Pixel, ratio: Double): Result 
         events += GameEvent.TargetScoreReached(score.score)
     }
 
-    val next = state.copy(status = status, board = board, score = score)
-    val checkpoint = checkpointFor(next, newLevel) ?: return Result(next, events)
-    events += GameEvent.CheckpointReached(checkpoint.level, checkpoint.score)
-    return Result(next.copy(checkpoint = checkpoint), events)
+    var next = state.copy(status = status, board = board, score = score)
+    checkpointFor(next, newLevel)?.let {
+        events += GameEvent.CheckpointReached(it.level, it.score)
+        next = next.copy(checkpoint = it)
+    }
+    if (leveledUp && Bonus.opens(next, newLevel)) {
+        val opened = Bonus.open(next)
+        events += opened.events
+        next = opened.state
+    }
+    return Result(next, events)
 }

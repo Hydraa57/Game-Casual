@@ -6,8 +6,10 @@ import {
   WRONG_CLICK_PENALTY,
   wrongClickCostsLife,
 } from '../constants/index';
+import { clickBonus, openBonus, opensBonus } from './bonus';
 import type { ClickRejectReason, GameEvent } from './events';
 import { levelFor } from './difficulty';
+import { debutAt } from './pace';
 import { applyPenalty, comboMultiplier, pointsForClick, remainingRatio } from './scoring';
 import { checkpointFor } from './state';
 import type { GameState } from './state';
@@ -37,6 +39,8 @@ export function applyClick(state: GameState, pixelId: string): ClickResult {
     // tap ganda atau tap yang datang telat sedikit itu wajar, bukan kesalahan.
     return rejectWithoutPenalty(state, pixelId, 'notFound');
   }
+
+  if (state.bonus !== null) return clickBonus(state, state.bonus, pixel);
 
   const ratio = remainingRatio(pixel, state.elapsedMs);
   if (ratio <= 0) {
@@ -200,8 +204,10 @@ function applyCorrectClick(state: GameState, pixelId: string, ratio: number): Cl
 
   // Di solo, level papan mengikuti progres pemain. Di multiplayer nanti server
   // yang menentukan level papan, jadi nilainya dibiarkan apa adanya.
-  const previousLevel = levelFor(state.score.correctClicks);
-  const newLevel = levelFor(correctClicks);
+  const { pace } = state.config;
+  const previousLevel = levelFor(state.score.correctClicks, pace);
+  const newLevel = levelFor(correctClicks, pace);
+  const leveledUp = newLevel > previousLevel;
   const boardLevel =
     state.config.mode === 'solo' ? Math.max(state.board.level, newLevel) : state.board.level;
 
@@ -210,6 +216,7 @@ function applyCorrectClick(state: GameState, pixelId: string, ratio: number): Cl
     level: boardLevel,
     pixels: state.board.pixels.filter((candidate) => candidate.id !== pixelId),
     correctClicksSinceTargetChange: state.board.correctClicksSinceTargetChange + 1,
+    debut: (leveledUp ? debutAt(newLevel, pace) : null) ?? state.board.debut,
   };
 
   events.push({
@@ -224,7 +231,7 @@ function applyCorrectClick(state: GameState, pixelId: string, ratio: number): Cl
     color: pixel.color,
   });
 
-  if (newLevel > previousLevel) {
+  if (leveledUp) {
     events.push({ type: 'levelUp', level: newLevel });
   }
 
@@ -234,14 +241,20 @@ function applyCorrectClick(state: GameState, pixelId: string, ratio: number): Cl
     events.push({ type: 'targetScoreReached', score: score.score });
   }
 
-  const next: GameState = { ...state, status, board, score };
+  let next: GameState = { ...state, status, board, score };
 
   // Checkpoint direkam setelah skor klik ini masuk, jadi melanjutkan dari
   // checkpoint mengembalikanmu ke keadaan tepat saat level itu tercapai.
   const checkpoint = checkpointFor(next, newLevel);
   if (checkpoint !== null) {
     events.push({ type: 'checkpointReached', level: checkpoint.level, score: checkpoint.score });
-    return { state: { ...next, checkpoint }, events, claimed: true };
+    next = { ...next, checkpoint };
+  }
+
+  if (leveledUp && opensBonus(next, newLevel)) {
+    const opened = openBonus(next);
+    events.push(opened.event);
+    next = opened.state;
   }
 
   return { state: next, events, claimed: true };

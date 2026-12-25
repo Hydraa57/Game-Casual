@@ -1,6 +1,5 @@
 import {
   ALL_COLORS,
-  CLICKS_PER_LEVEL,
   COLOR_UNLOCK_LEVELS,
   INITIAL_ACTIVE_COLORS,
   INITIAL_LIFETIME_MS,
@@ -10,10 +9,24 @@ import {
   MIN_SPAWN_INTERVAL_MS,
 } from '../constants/index';
 import type { Color } from '../types/index';
+import { clicksInLevel, PACES } from './pace';
+import type { Pace } from './pace';
 
-/** Level dimulai dari 1 dan naik setiap CLICKS_PER_LEVEL klik benar (GDD §4). */
-export function levelFor(correctClicks: number): number {
-  return Math.floor(correctClicks / CLICKS_PER_LEVEL) + 1;
+/** Level dimulai dari 1; panjang tiap levelnya ditentukan temponya (GDD §4). */
+export function levelFor(correctClicks: number, pace: Pace = 1): number {
+  let level = 1;
+  let left = correctClicks;
+  while (left >= clicksInLevel(level, pace)) {
+    left -= clicksInLevel(level, pace);
+    level += 1;
+  }
+  return level;
+}
+
+/** Pengali kepadatan spawn di level tertentu; tempo 1 selalu 1. */
+export function paceCrowd(level: number, pace: Pace): number {
+  const [from, to] = PACES[pace].crowd;
+  return from + (to - from) * curveProgress(level);
 }
 
 /**

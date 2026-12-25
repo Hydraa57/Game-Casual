@@ -28,7 +28,8 @@ create table if not exists game.sessions (
 create index if not exists sessions_player on game.sessions (player_id);
 
 -- Satu baris per pemain per papan: hanya nilai terbaiknya yang disimpan.
--- `period`: 'all', 'w<hari Senin>', atau 'd<hari>'.
+-- `period`: 'all', 'w<hari Senin>', atau 'd<hari>'; berawalan 's2-' untuk Klasik
+-- sejak aplikasi 1.4.0.
 create table if not exists game.scores (
   player_id uuid not null references game.players (id) on delete cascade,
   mode text not null check (mode in ('klasik', 'harian', 'kilat', 'online')),

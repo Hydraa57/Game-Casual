@@ -22,7 +22,7 @@ Pixel berwarna muncul dan pudar di papan 8×8. Tugasmu cuma satu: ketuk warna ya
 Tiap 5 pixel benar berturut-turut, pengali skormu naik. Salah ketuk, combo balik ke nol. Makin tinggi levelnya, makin banyak yang mengganggu: bom, dua target sekaligus, papan yang teracak, sampai target berupa kata yang tintanya sengaja menipu.
 
 MODE MAIN
-• Klasik: main terus sampai nyawamu habis
+• Klasik: main terus sampai nyawamu habis, dengan babak bonus tiap tiga level
 • Harian: 90 detik di papan yang sama untuk semua orang, ganti tiap hari
 • Kilat 60: enam puluh detik, tanpa nyawa, kejar skor
 • Duel 1 HP: dua orang, dua papan, satu layar
@@ -56,5 +56,7 @@ Gratis, dengan banner iklan kecil di beranda dan layar hasil, bukan di tengah pe
 ## Yang baru di versi ini (maks 500)
 
 ```
-Ngobrol dulu di lobby sebelum match mulai. Selama main bareng, ping tiap pemain sekarang kelihatan, dan ada tanda kalau dia lagi lag, AFK, putus, atau sudah mati. Sekarang ada banner iklan kecil di beranda dan layar hasil.
+Mode Klasik sekarang ngebut dari detik pertama! Pixelnya lebih rame, naik level lebih cepat, dan tiap tiga level ada babak bonus: Hujan Emas, Sapu Bersih, dan Ingat Pola. Nyawamu aman selama babak bonus.
+
+Karena aturannya baru, papan peringkat Klasik mulai dari nol. Siapa cepat, dia nomor 1.
 ```

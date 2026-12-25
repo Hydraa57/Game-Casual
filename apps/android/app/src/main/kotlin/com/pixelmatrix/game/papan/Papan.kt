@@ -124,9 +124,11 @@ fun Papan(
 
             k.translate(bingkai, bingkai)
             efek.gambarSel(k, sel, tema.selPapan.toArgb())
-            efek.gambarUbin(k, sel, simpanan.tepi, sumber, dt) { p ->
+            val petak = sumber.petak
+            efek.gambarUbin(k, sel, simpanan.tepi, sumber, dt, tanpaPixel = petak != null) { p ->
                 simpanan.ambil(p.color, p.kind, simbol && !sumber.sembunyikanSimbol(p))
             }
+            if (petak != null) efek.gambarPetak(k, sel, petak, tema.selPapan.toArgb())
             if (efek.kilat > 0f) {
                 catLatar.color = denganAlpha(efek.warnaKilat, efek.kilat * 0.6f)
                 k.drawRoundRect(0f, 0f, n * sel, n * sel, sel * 0.2f, sel * 0.2f, catLatar)

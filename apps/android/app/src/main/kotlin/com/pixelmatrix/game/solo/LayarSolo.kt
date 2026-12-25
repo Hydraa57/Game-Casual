@@ -72,6 +72,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import com.pixelmatrix.engine.BonusPhase
 import com.pixelmatrix.engine.ChaosModifier
 import com.pixelmatrix.engine.PixelColor
 import com.pixelmatrix.engine.PixelKind
@@ -273,8 +274,11 @@ private fun Arena(sesi: SesiSolo) {
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 if (longgar) PikoPenonton(sesi)
-                KartuTarget(hud, alat.kulit, Modifier.fillMaxWidth(), besar = true)
+                val babak = hud.bonus
+                if (babak != null) KartuBabak(babak, alat.kulit, Modifier.fillMaxWidth())
+                else KartuTarget(hud, alat.kulit, Modifier.fillMaxWidth(), besar = true)
             }
+            Box(Modifier.weight(1f, fill = false), contentAlignment = Alignment.Center) {
             Papan(
                 sumber = sesi,
                 efek = sesi.efek,
@@ -283,19 +287,26 @@ private fun Arena(sesi: SesiSolo) {
                 simbol = alat.gudang.setelan.simbol,
                 warnaLampu = if (hud.combo >= 5) Color(0xFFFFD23F) else t.kedua,
                 keterangan = stringResource(R.string.papan_keterangan),
-                modifier = Modifier.weight(1f, fill = false),
                 onSentuh = sesi::sentuh,
             )
+            TulisanBabak(hud.bonus)
+            }
             Column(Modifier.fillMaxWidth().padding(horizontal = 4.dp)) {
-                if (hud.sisaDetik != null) {
+                if (hud.sisaDetik != null || hud.bonus != null) {
                     BilahWaktu(sesi)
                 } else {
-                    BilahPixel(hud.menujuLevel / Rules.CLICKS_PER_LEVEL.toFloat(), Rules.CLICKS_PER_LEVEL, t.aksen, Modifier.fillMaxWidth(), 14.dp, redupDiLatar(t))
+                    BilahPixel(hud.menujuLevel / hud.panjangLevel.toFloat(), hud.panjangLevel, t.aksen, Modifier.fillMaxWidth(), 14.dp, redupDiLatar(t))
                 }
                 Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                     Teks(stringResource(R.string.level_angka, hud.level) + if (hud.levelMaks) "  MAX" else "", judul(18.sp), baris = 1)
                     val chaos = hud.chaos
-                    if (chaos != null) {
+                    val kabar = sesi.kabar
+                    if (hud.bonus != null) {
+                        val sisa = hud.bonus.sisaDetik
+                        if (hud.bonus.fase == BonusPhase.PLAY) Teks("$sisa", judul(18.sp), Modifier.weight(1f), rata = TextAlign.End, baris = 1)
+                    } else if (kabar != null) {
+                        KabarMekanik(kabar, alat.kulit, Modifier.weight(1f).padding(start = 12.dp))
+                    } else if (chaos != null) {
                         // Kejadian di papan lebih penting daripada hitungan naik level, jadi ia yang dapat tempat.
                         Teks(
                             stringResource(namaChaos(chaos)), judul(18.sp), Modifier.weight(1f).padding(start = 12.dp),
@@ -303,7 +314,7 @@ private fun Arena(sesi: SesiSolo) {
                         )
                     } else if (hud.sisaDetik == null) {
                         Teks(
-                            stringResource(R.string.menuju_level, Rules.CLICKS_PER_LEVEL - hud.menujuLevel), badan(15.sp, true),
+                            stringResource(R.string.menuju_level, hud.panjangLevel - hud.menujuLevel), badan(15.sp, true),
                             Modifier.weight(1f).padding(start = 12.dp), warna = t.teksRedup, rata = TextAlign.End, baris = 1,
                         )
                     }
@@ -311,6 +322,16 @@ private fun Arena(sesi: SesiSolo) {
             }
         }
         }
+    }
+}
+
+/** Satu baris di bawah papan untuk mekanik baru yang tidak bisa merugikan. */
+@Composable
+private fun KabarMekanik(topik: Topik, kulit: Kulit, modifier: Modifier) {
+    val emas = topik == Topik.EMAS
+    Row(modifier, horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+        UbinContoh(if (emas) PixelColor.YELLOW else PixelColor.RED, 24.dp, Modifier.padding(end = 6.dp), if (emas) PixelKind.GOLD else PixelKind.LIFE, kulit)
+        Teks(stringResource(if (emas) R.string.kabar_emas else R.string.kabar_nyawa), badan(15.sp, true), baris = 2)
     }
 }
 
@@ -389,6 +410,14 @@ fun UbinContoh(warna: PixelColor, ukuran: Dp, modifier: Modifier = Modifier, jen
     }
 }
 
+/** Alas kartu di atas papan: permukaan biasa, disapu tipis warna yang sedang penting. */
+internal fun Modifier.latarTarget(t: Tema, warna: Color, pekat: Float): Modifier = drawBehind {
+    val r = CornerRadius(22.dp.toPx())
+    drawRoundRect(t.bibir, Offset(0f, 5.dp.toPx()), size, r)
+    drawRoundRect(t.permukaan, Offset.Zero, size, r)
+    drawRoundRect(warna.copy(alpha = pekat), Offset.Zero, size, r)
+}
+
 /** Warna yang harus diketuk sekarang. Elemen terpenting di layar setelah papannya. */
 @Composable
 fun KartuTarget(hud: Hud, kulit: Kulit, modifier: Modifier = Modifier, besar: Boolean = false) {
@@ -396,14 +425,8 @@ fun KartuTarget(hud: Hud, kulit: Kulit, modifier: Modifier = Modifier, besar: Bo
     val kedip by animateFloatAsState(if (hud.targetSegera) 1f else 0f, tween(180), label = "segera")
     Row(
         modifier
-            .drawBehind {
-                val r = CornerRadius(22.dp.toPx())
-                drawRoundRect(t.bibir, Offset(0f, 5.dp.toPx()), size, r)
-                drawRoundRect(t.permukaan, Offset.Zero, size, r)
-                // Saat harus membaca katanya, warna kartu tidak boleh membocorkan jawabannya.
-                val w = if (hud.tinta == null) Color(hud.target.first().argb) else t.bibir
-                drawRoundRect(w.copy(alpha = 0.2f + 0.28f * kedip), Offset.Zero, size, r)
-            }
+            // Saat harus membaca katanya, warna kartu tidak boleh membocorkan jawabannya.
+            .latarTarget(t, if (hud.tinta == null) Color(hud.target.first().argb) else t.bibir, 0.2f + 0.28f * kedip)
             .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -477,8 +500,8 @@ private fun KartuJeda(sesi: SesiSolo) {
 @Composable
 private fun KartuPenjelasan(topik: Topik, onTutup: () -> Unit) {
     val (nama, isi) = when (topik) {
-        Topik.EMAS -> R.string.topik_emas to R.string.topik_emas_isi
-        Topik.NYAWA -> R.string.topik_nyawa to R.string.topik_nyawa_isi
+        // Dikabari KabarMekanik tanpa menghentikan permainan.
+        Topik.EMAS, Topik.NYAWA -> return
         Topik.BOM -> R.string.topik_bom to R.string.topik_bom_isi
         Topik.DUA_TARGET -> R.string.topik_dua to R.string.topik_dua_isi
         Topik.STROOP -> R.string.topik_stroop to R.string.topik_stroop_isi
@@ -488,12 +511,10 @@ private fun KartuPenjelasan(topik: Topik, onTutup: () -> Unit) {
     Kartu(Modifier.fillMaxWidth(), isi = androidx.compose.foundation.layout.PaddingValues(22.dp)) {
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             when (topik) {
-                Topik.EMAS -> UbinContoh(PixelColor.YELLOW, 84.dp, jenis = PixelKind.GOLD)
-                Topik.NYAWA -> UbinContoh(PixelColor.RED, 84.dp, jenis = PixelKind.LIFE)
                 Topik.BOM -> UbinContoh(PixelColor.RED, 84.dp, jenis = PixelKind.BOMB)
                 Topik.DUA_TARGET -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) { UbinContoh(PixelColor.BLUE, 72.dp); UbinContoh(PixelColor.ORANGE, 72.dp) }
                 Topik.STROOP -> Teks(stringResource(R.string.merah).uppercase(), judul(44.sp, FontWeight.Bold), warna = Color(PixelColor.BLUE.argb))
-                Topik.CHAOS -> Piko(Wajah.KAGET, 84.dp)
+                else -> Piko(Wajah.KAGET, 84.dp)
             }
             Teks(stringResource(R.string.baru_dibuka), badan(14.sp, true), warna = t.teksRedup)
             Teks(stringResource(nama), judul(26.sp), rata = TextAlign.Center)

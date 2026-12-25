@@ -1,4 +1,5 @@
 import type { Color, Pixel } from '../types/index';
+import type { BonusKind } from './bonus';
 
 export type ClickRejectReason =
   /** Warna pixel tidak sama dengan warna target — satu-satunya alasan yang berpenalti. */
@@ -87,4 +88,28 @@ export type GameEvent =
     }
   | { readonly type: 'comboBroken'; readonly previousCombo: number }
   | { readonly type: 'gameOver'; readonly score: number }
+  /** Papan dikosongkan dan judul babak bonus tampil. `count` = babak keberapa di ronde ini. */
+  | { readonly type: 'bonusReady'; readonly kind: BonusKind; readonly count: number }
+  | { readonly type: 'bonusStarted'; readonly kind: BonusKind }
+  | {
+      readonly type: 'bonusHit';
+      readonly pixelId: string;
+      readonly cell: Pixel['cell'];
+      readonly points: number;
+      readonly hits: number;
+      readonly kind: Pixel['kind'];
+      readonly color: Color;
+    }
+  | { readonly type: 'bonusMissed'; readonly pixelId: string; readonly cell: Pixel['cell'] }
+  | {
+      readonly type: 'bonusEnded';
+      readonly kind: BonusKind;
+      /** Seluruh poin babak ini, termasuk `extra`. */
+      readonly points: number;
+      /** Tambahan karena sempurna; 0 kalau tidak. */
+      readonly extra: number;
+      readonly perfect: boolean;
+    }
+  /** Kembali ke permainan biasa. */
+  | { readonly type: 'bonusClosed' }
   | { readonly type: 'targetScoreReached'; readonly score: number };

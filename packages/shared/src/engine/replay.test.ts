@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { dailySeed, parseReplay, RANKED_MODES, replayRound } from './replay';
 import type { Replay, ReplayVerdict } from './replay';
 import { simulateReplay } from './replay.sim';
+import fromAndroid13 from './replay-android-1.3.json';
 import fromAndroid from './replay-android.json';
 
 const scoreOf = (verdict: ReplayVerdict): number => {
@@ -20,6 +21,34 @@ describe('replayRound', () => {
       expect(verdict).toMatchObject({
         result: { level: state.board.level, bestCombo: state.score.bestCombo },
       });
+    }
+  });
+
+  it('klasik tempo 2, lengkap dengan babak bonusnya, terulang sama', () => {
+    for (const seed of [4, 91, -7001]) {
+      const { replay, state } = simulateReplay({
+        mode: 'klasik',
+        pace: 2,
+        seed,
+        mistakes: 0.02,
+        maxSeconds: 400,
+        useContinues: true,
+      });
+      expect(state.board.bonusesPlayed).toBeGreaterThan(2);
+      expect(scoreOf(replayRound(replay))).toBe(state.score.score);
+      // Aplikasi lama dan baru tidak boleh saling meminjam aturan.
+      const old = replayRound({ ...replay, pace: 1 });
+      expect(old.ok ? old.result.score : 0).toBeLessThan(state.score.score / 3);
+    }
+  });
+
+  it('ronde dari aplikasi Android 1.3.0 tetap dihitung sama seperti saat dimainkan', () => {
+    // Tidak semua orang memperbarui aplikasinya di hari yang sama. Berkas ini
+    // direkam aplikasi 1.3.0 dan tidak boleh ditulis ulang.
+    for (const { score, level, replay } of fromAndroid13) {
+      const verdict = replayRound(parseReplay(replay)!);
+      expect(scoreOf(verdict)).toBe(score);
+      expect(verdict).toMatchObject({ result: { level } });
     }
   });
 
@@ -70,6 +99,18 @@ describe('replayRound', () => {
     expect(change({ ticks: 10 })).toBe('impossibleAction');
   });
 
+  it('menepuk hujan emas dengan semua jari tidak dianggap curang', () => {
+    const { replay, state } = simulateReplay({
+      mode: 'klasik',
+      pace: 2,
+      seed: 6,
+      mashesGold: true,
+      maxSeconds: 60,
+    });
+    expect(state.board.bonusesPlayed).toBe(1);
+    expect(scoreOf(replayRound(replay))).toBe(state.score.score);
+  });
+
   it('harian harus memakai papan hari itu', () => {
     const { replay } = simulateReplay({ mode: 'harian', day: 20_812 });
     expect(reasonOf(replayRound({ ...replay, seed: replay.seed + 1 }))).toBe('wrongSeed');
@@ -90,16 +131,21 @@ describe('replayRound', () => {
 });
 
 describe('parseReplay', () => {
-  const good = { mode: 'klasik', seed: 1, day: 20_812, ticks: 100, actions: [5, 1] };
+  const good = { mode: 'klasik', pace: 1, seed: 1, day: 20_812, ticks: 100, actions: [5, 1] };
 
   it('menerima bentuk yang benar', () => {
     expect(parseReplay(good)).toEqual(good);
+    expect(parseReplay({ ...good, pace: 2 })).toEqual({ ...good, pace: 2 });
+    // Aplikasi sebelum 1.4.0 belum mengenal tempo.
+    expect(parseReplay({ ...good, pace: undefined })).toEqual(good);
   });
 
   it.each([
     null,
     'x',
     { ...good, mode: 'duel' },
+    { ...good, pace: 3 },
+    { ...good, pace: 2, mode: 'kilat' },
     { ...good, seed: 1.5 },
     { ...good, day: 3 },
     { ...good, ticks: 0 },

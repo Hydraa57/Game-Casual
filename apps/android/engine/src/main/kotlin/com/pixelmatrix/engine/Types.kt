@@ -82,4 +82,20 @@ sealed interface GameEvent {
     data class ComboBroken(val previousCombo: Int) : GameEvent
     data class GameOver(val score: Int) : GameEvent
     data class TargetScoreReached(val score: Int) : GameEvent
+
+    /** Papan dikosongkan dan judul babak bonus tampil. */
+    data class BonusReady(val kind: BonusKind, val count: Int) : GameEvent
+    data class BonusStarted(val kind: BonusKind) : GameEvent
+    data class BonusHit(
+        val pixelId: String,
+        val cell: Cell,
+        val points: Int,
+        val hits: Int,
+        val kind: PixelKind,
+        val color: PixelColor,
+    ) : GameEvent
+    data class BonusMissed(val pixelId: String, val cell: Cell) : GameEvent
+    /** [points] sudah termasuk [extra], tambahan karena sempurna. */
+    data class BonusEnded(val kind: BonusKind, val points: Int, val extra: Int, val perfect: Boolean) : GameEvent
+    data object BonusClosed : GameEvent
 }

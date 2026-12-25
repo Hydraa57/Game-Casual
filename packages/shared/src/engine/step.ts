@@ -1,13 +1,10 @@
 import {
-  BOMB_FIRST_LEVEL,
   CHAOS_SHUFFLE_INTERVAL_MS,
   BOMB_MAX_CHANCE,
   BOMB_MIN_CHANCE,
   GOLD_CHANCE,
-  GOLD_FIRST_LEVEL,
   GOLD_LIFETIME_FACTOR,
   LIFE_CHANCE,
-  LIFE_FIRST_LEVEL,
   LIFE_LIFETIME_FACTOR,
   MAX_CURVE_LEVEL,
   MAX_LIVES,
@@ -17,9 +14,12 @@ import {
   TARGET_MIN_DURATION_MS,
 } from '../constants/index';
 import type { ChaosModifier, Color, GameStatus, Pixel, PixelKind } from '../types/index';
+import { stepBonus } from './bonus';
 import { chaosBombFactor, chaosModifierFor, chaosShufflesBoard, chaosSpawnFactor } from './chaos';
-import { activeColors, lifetimeMs, spawnIntervalMs } from './difficulty';
+import { activeColors, lifetimeMs, paceCrowd, spawnIntervalMs } from './difficulty';
 import type { GameEvent } from './events';
+import { PACES } from './pace';
+import type { Pace } from './pace';
 import { nextInRange, nextRandom, pickOne } from './rng';
 import { targetColorCount } from './state';
 import type { BoardState, GameState, ScoreState } from './state';
@@ -46,8 +46,12 @@ export function step(state: GameState, deltaMs: number): StepResult {
     return { state, events: [] };
   }
 
-  const events: GameEvent[] = [];
   const elapsedMs = state.elapsedMs + deltaMs;
+  // Selama babak bonus, jadwal papan biasa diam di tempatnya.
+  if (state.bonus !== null) return stepBonus(state, state.bonus, elapsedMs);
+
+  const events: GameEvent[] = [];
+  const { pace } = state.config;
   const level = state.board.level;
   const chaos = chaosModifierFor(state.board.chaosSeed, level);
 
@@ -88,9 +92,9 @@ export function step(state: GameState, deltaMs: number): StepResult {
   //    12 detik kemudian. Level naik tapi gamenya belum berubah.
   const timeToChange = elapsedMs >= board.targetChangesAtMs;
   const clicksToChange = board.correctClicksSinceTargetChange >= TARGET_CHANGE_AFTER_CORRECT_CLICKS;
-  const countChanged = board.targetColors.length !== targetColorCount(level);
+  const countChanged = board.targetColors.length !== targetColorCount(level, pace);
   if (timeToChange || clicksToChange || countChanged) {
-    const changed = changeTargetColors(board, level, elapsedMs);
+    const changed = changeTargetColors(board, level, elapsedMs, pace);
     events.push({
       type: 'targetChanged',
       colors: changed.targetColors,
@@ -112,7 +116,15 @@ export function step(state: GameState, deltaMs: number): StepResult {
     // lainnya.
     const canDropLife =
       state.config.mode === 'multiplayer' || (score.lives !== null && score.lives < MAX_LIVES);
-    const spawned = spawnPixel(board, level, state.config.gridSize, spawnAtMs, canDropLife, chaos);
+    const spawned = spawnPixel(
+      board,
+      level,
+      state.config.gridSize,
+      spawnAtMs,
+      canDropLife,
+      chaos,
+      pace,
+    );
     board = {
       ...spawned.board,
       // Faktor keramaian MEMBAGI jedanya (match ramai = pixel lebih deras),
@@ -121,7 +133,8 @@ export function step(state: GameState, deltaMs: number): StepResult {
       nextSpawnAtMs:
         spawnAtMs +
         Math.round(
-          (spawnIntervalMs(level) * chaosSpawnFactor(chaos)) / state.config.spawnCrowdFactor,
+          (spawnIntervalMs(level) * chaosSpawnFactor(chaos)) /
+            (state.config.spawnCrowdFactor * paceCrowd(level, pace)),
         ),
     };
     if (spawned.pixel) {
@@ -148,9 +161,14 @@ export function step(state: GameState, deltaMs: number): StepResult {
   };
 }
 
-function changeTargetColors(board: BoardState, level: number, elapsedMs: number): BoardState {
+function changeTargetColors(
+  board: BoardState,
+  level: number,
+  elapsedMs: number,
+  pace: Pace,
+): BoardState {
   const colors = activeColors(level);
-  const wanted = Math.min(targetColorCount(level), colors.length);
+  const wanted = Math.min(targetColorCount(level, pace), colors.length);
 
   // Warna baru diusahakan berbeda dari yang sedang aktif, supaya pergantiannya
   // benar-benar terasa sebagai pergantian.
@@ -184,13 +202,14 @@ interface SpawnResult {
 }
 
 /**
- * Peluang bom di level tertentu: 0 sebelum BOMB_FIRST_LEVEL, lalu naik mulus
+ * Peluang bom di level tertentu: 0 sebelum bomnya terbuka, lalu naik mulus
  * dari BOMB_MIN_CHANCE sampai BOMB_MAX_CHANCE di ujung kurva.
  */
-export function bombChance(level: number): number {
-  if (level < BOMB_FIRST_LEVEL) return 0;
-  const span = Math.max(1, MAX_CURVE_LEVEL - BOMB_FIRST_LEVEL);
-  const progress = Math.min(1, (level - BOMB_FIRST_LEVEL) / span);
+export function bombChance(level: number, pace: Pace = 1): number {
+  const first = PACES[pace].bombLevel;
+  if (level < first) return 0;
+  const span = Math.max(1, MAX_CURVE_LEVEL - first);
+  const progress = Math.min(1, (level - first) / span);
   return BOMB_MIN_CHANCE + (BOMB_MAX_CHANCE - BOMB_MIN_CHANCE) * progress;
 }
 
@@ -209,21 +228,22 @@ function pickKind(
   level: number,
   canDropLife: boolean,
   chaos: ChaosModifier | null,
+  pace: Pace,
 ): KindPick {
   const roll = nextRandom(rngState);
   let threshold = 0;
 
-  if (canDropLife && level >= LIFE_FIRST_LEVEL) {
+  if (canDropLife && level >= PACES[pace].lifeLevel) {
     threshold += LIFE_CHANCE;
     if (roll.value < threshold) return { kind: 'life', rngState: roll.state };
   }
 
-  if (level >= GOLD_FIRST_LEVEL) {
+  if (level >= PACES[pace].goldLevel) {
     threshold += GOLD_CHANCE;
     if (roll.value < threshold) return { kind: 'gold', rngState: roll.state };
   }
 
-  threshold += Math.min(0.6, bombChance(level) * chaosBombFactor(chaos));
+  threshold += Math.min(0.6, bombChance(level, pace) * chaosBombFactor(chaos));
   if (roll.value < threshold) return { kind: 'bomb', rngState: roll.state };
 
   return { kind: 'normal', rngState: roll.state };
@@ -243,6 +263,7 @@ function spawnPixel(
   spawnAtMs: number,
   canDropLife: boolean,
   chaos: ChaosModifier | null,
+  pace: Pace,
 ): SpawnResult {
   const occupied = new Set(board.pixels.map((pixel) => pixel.cell.row * gridSize + pixel.cell.col));
   const freeCells: number[] = [];
@@ -254,7 +275,9 @@ function spawnPixel(
   }
 
   const cellPick = pickOne(board.rngState, freeCells);
-  const kindPick = pickKind(cellPick.state, level, canDropLife, chaos);
+  const kindPick = pickKind(cellPick.state, level, canDropLife, chaos, pace);
+  const debuts = board.debut !== null && (board.debut !== 'life' || canDropLife);
+  const kind = debuts ? board.debut! : kindPick.kind;
   // Pixel spesial tidak ikut aturan warna target, tapi tetap punya warna supaya
   // renderer bisa mewarnainya secara konsisten.
   const colorPick = pickColor(kindPick.rngState, board.targetColors, activeColors(level));
@@ -266,9 +289,9 @@ function spawnPixel(
       col: cellPick.value % gridSize,
     },
     color: colorPick.color,
-    kind: kindPick.kind,
+    kind,
     spawnedAtMs: spawnAtMs,
-    lifetimeMs: lifetimeForKind(kindPick.kind, level),
+    lifetimeMs: lifetimeForKind(kind, level),
   };
 
   return {
@@ -277,6 +300,7 @@ function spawnPixel(
       pixels: [...board.pixels, pixel],
       rngState: colorPick.rngState,
       nextPixelSeq: board.nextPixelSeq + 1,
+      debut: debuts ? null : board.debut,
     },
     pixel,
   };

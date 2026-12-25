@@ -2,6 +2,7 @@ package com.pixelmatrix.game
 
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.pixelmatrix.engine.Pace
 import com.pixelmatrix.engine.PixelKind
 import com.pixelmatrix.engine.Rules
 import com.pixelmatrix.engine.startingAtLevel
@@ -14,6 +15,7 @@ import com.pixelmatrix.game.layar.gambarKartuSkor
 import com.pixelmatrix.game.solo.Fase
 import com.pixelmatrix.game.solo.LayarSolo
 import com.pixelmatrix.game.solo.SesiSolo
+import com.pixelmatrix.game.solo.Topik
 import com.pixelmatrix.game.tema.Tema
 import java.io.File
 import org.junit.Assert.assertEquals
@@ -89,7 +91,7 @@ class LayarMainTest {
 
     @Test fun matiKenaBomLaluLanjut() {
         val s = sesi(Mode.KLASIK, 1)
-        s.pasangKeadaan { it.startingAtLevel(9).copy(checkpoint = com.pixelmatrix.engine.Checkpoint(5, 420, 60)) }
+        s.pasangKeadaan { it.startingAtLevel(9).copy(checkpoint = com.pixelmatrix.engine.Checkpoint(5, 420, Pace.DUA.clicksToReach(5))) }
         // Tunggu bom, lalu sengaja diketuk sampai nyawa habis.
         var batas = 0
         while (s.fase == Fase.MAIN && batas++ < 20_000) {
@@ -102,8 +104,9 @@ class LayarMainTest {
         val ronde = alat.gudang.progres.statistik.ronde
         aturan.potret("tamat", alat, 2600, true) { LayarSolo(Mode.KLASIK, {}, s) }
         s.lanjutDariCheckpoint()
-        s.mainkan(5f)
+        s.mainkan(5f) { it.fase == Fase.MAIN }
         assertEquals(Fase.MAIN, s.fase)
+        assertEquals(5, s.hud.level)
         assertEquals(Rules.SOLO_STARTING_LIVES, s.hud.nyawa)
         s.akhiri()
         assertEquals("ronde yang dilanjutkan dihitung sekali", ronde, alat.gudang.progres.statistik.ronde)
@@ -117,9 +120,10 @@ class LayarMainTest {
 
     @Test fun penjelasan() {
         alat.gudang.ubah { it.copy(tutorialDilihat = emptySet()) }
-        val s = sesi(Mode.KLASIK, 15)
+        val s = sesi(Mode.KLASIK, Pace.DUA.stroopLevel)
         s.maju(16f)
         assertEquals(Fase.PENJELASAN, s.fase)
+        assertEquals(Topik.STROOP, s.penjelasan)
         aturan.potret("penjelasan", alat, 600, true) { LayarSolo(Mode.KLASIK, {}, s) }
     }
 

@@ -164,6 +164,31 @@ Modifier dipilih **deterministik dari seed match + level**, jadi ronde bisa di-r
 
 Progres utama (Lv 1–20) sengaja **selalu tanpa modifier** — pemain harus bisa mempelajari kurva dasarnya dulu sebelum dilempar ke keacakan.
 
+### 4.4 Tempo 2 dan babak bonus (Klasik di Android, sejak 1.4.0)
+
+Penguji bilang awalnya lambat dan monoton. Simulasinya setuju: di tempo asli, 74% dari menit pertama papannya tidak punya apa pun untuk diketuk, dan bom baru datang di menit ke-3,5.
+
+| Pemain simulasi yang jago, median 80 ronde | Tempo 1 | Tempo 2 |
+|---|---|---|
+| Ketukan di menit pertama | 28 | 62 |
+| Pixel emas pertama | 85 dtk | 10 dtk |
+| Bom pertama | 219 dtk | 53 dtk |
+| Selingan pertama | tidak ada | 18 dtk |
+
+Angkanya di `engine/pace.ts`: spawn 1,8× lebih rapat di Lv 1 (turun ke 1,4× di Lv 20), level awal 8 sampai 14 klik, dan tiap mekanik terbuka lebih awal dalam urutan yang sama. Pixel spesial yang baru terbuka langsung muncul sekali, tidak menunggu undian. Kurva umur dan jeda spawn di atas tidak disentuh.
+
+**Babak bonus** (`engine/bonus.ts`) datang tiap tiga level, di papan yang sama. Selama babak, permainan biasanya berhenti: nyawa, combo, level, dan jadwal warna target tidak berubah, dan yang bisa bertambah hanya skor.
+
+| Babak | Cara main | Kalau salah |
+|---|---|---|
+| Hujan Emas (8 dtk) | Ketuk emas sebanyak-banyaknya; meleset satu sel tetap kena | Tidak ada |
+| Sapu Bersih (10 dtk) | Papan langsung berisi 32 pixel, habiskan 12 yang warnanya diminta; sisa detik jadi poin | Waktunya berkurang 1 detik |
+| Ingat Pola | 4 sampai 7 petak menyala bergiliran, ulangi urutannya | Babaknya selesai |
+
+Yang pertama selalu Hujan Emas karena tidak punya aturan yang perlu dipelajari. Sesudahnya diundi, dan tidak pernah sama dua kali beruntun.
+
+**Tempo 1 tidak boleh diubah lagi.** Server menghitung ulang ronde dari aplikasi 1.3.0 dengannya, dan `replay-android-1.3.json` menjaganya. Kalau temponya perlu diubah, tambahkan tempo 3. Skor tempo 2 punya papan peringkatnya sendiri (`s2-` di `game.scores.period`).
+
 ## 5. Multiplayer — Papan Rebutan (2–4 pemain)
 
 ### Prinsip

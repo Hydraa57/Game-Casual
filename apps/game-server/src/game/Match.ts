@@ -1236,5 +1236,6 @@ function boardConfig(playerCount: number): GameConfig {
     startingLives: null,
     timeLimitMs: null,
     targetScore: null,
+    pace: 1,
   };
 }

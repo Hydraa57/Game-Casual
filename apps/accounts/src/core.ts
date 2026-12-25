@@ -1,6 +1,6 @@
 import type { webcrypto } from 'node:crypto';
 import { ACCOUNT_TOKEN_PREFIX, parseReplay, replayRound } from '@pixelmatrix/shared';
-import type { ReplayRejection } from '@pixelmatrix/shared';
+import type { Pace, ReplayRejection } from '@pixelmatrix/shared';
 import { checkName, isAvatar, nameKey, PASSWORD_MAX, PASSWORD_MIN } from './names';
 import type { NameProblem } from './names';
 import { dayKey, dayNumber, isPlayableDay, weekEndsAt, weekKey } from './periods';
@@ -341,6 +341,13 @@ const SAVE_BEST = `
     set score = excluded.score, level = excluded.level, combo = excluded.combo, reached_at = now()
     where excluded.score > s.score`;
 
+/**
+ * Klasik tempo 2 (aplikasi 1.4.0) punya papannya sendiri, mulai dari nol: skornya
+ * datang jauh lebih cepat, jadi tidak adil dijajarkan dengan skor tempo 1. Papan
+ * lama tidak dihapus; aplikasi yang belum diperbarui masih memakainya.
+ */
+const seasonOf = (pace: Pace): string => (pace === 2 ? 's2-' : '');
+
 async function submitScore(player: PlayerRow, input: Record<string, unknown>, deps: Deps) {
   const replay = parseReplay(input.replay);
   if (replay === null) throw new Refusal('malformed', 400);
@@ -352,10 +359,14 @@ async function submitScore(player: PlayerRow, input: Record<string, unknown>, de
   const verdict = replayRound(replay);
   if (!verdict.ok) throw new Refusal(verdict.reason, 422);
   const { score, level, bestCombo } = verdict.result;
-  const periods = replay.mode === 'harian' ? [dayKey(replay.day)] : ['all', weekKey(deps.now())];
+  const season = seasonOf(replay.pace);
+  const periods =
+    replay.mode === 'harian'
+      ? [dayKey(replay.day)]
+      : [`${season}all`, season + weekKey(deps.now())];
 
   if (score > 0) {
-    const hash = sha256(JSON.stringify([replay.mode, replay.seed, replay.actions]));
+    const hash = sha256(JSON.stringify([replay.mode + season, replay.seed, replay.actions]));
     const [owner] = await deps.db.query<{ player_id: string }>(
       `insert into game.used_replays as u (hash, player_id) values ($1, $2)
        on conflict (hash) do update set hash = excluded.hash returning u.player_id`,
@@ -398,15 +409,16 @@ async function board(request: Request, search: URLSearchParams, deps: Deps) {
   const mode = search.get('mode') ?? 'klasik';
   if (!['klasik', 'harian', 'kilat', 'online'].includes(mode)) throw new Refusal('badRequest', 400);
   const now = deps.now();
+  const season = seasonOf(mode === 'klasik' && search.get('pace') === '2' ? 2 : 1);
   let period: string;
   let endsAt: number | null = null;
   if (mode === 'harian') {
     const day = Number(search.get('day') ?? dayNumber(now));
     if (!Number.isInteger(day)) throw new Refusal('badRequest', 400);
     period = dayKey(day);
-  } else if (search.get('period') === 'all') period = 'all';
+  } else if (search.get('period') === 'all') period = `${season}all`;
   else {
-    period = weekKey(now);
+    period = season + weekKey(now);
     endsAt = weekEndsAt(now);
   }
 

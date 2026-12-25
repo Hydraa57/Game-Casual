@@ -1,7 +1,6 @@
 import {
   CHAOS_SHUFFLE_INTERVAL_MS,
   CHECKPOINT_EVERY_LEVELS,
-  DUAL_TARGET_FIRST_LEVEL,
   GRID_SIZE,
   MAX_CONTINUES,
   MP_STARTING_LIVES,
@@ -10,8 +9,11 @@ import {
   TARGET_MIN_DURATION_MS,
   TARGET_WARNING_MS,
 } from '../constants/index';
-import type { Color, GameMode, GameStatus, Pixel } from '../types/index';
+import type { Color, GameMode, GameStatus, Pixel, PixelKind } from '../types/index';
+import type { BonusKind, BonusState } from './bonus';
 import { activeColors, isMaxCurveLevel } from './difficulty';
+import { PACES } from './pace';
+import type { Pace } from './pace';
 import { nextInRange, pickOne } from './rng';
 
 export interface GameConfig {
@@ -31,6 +33,8 @@ export interface GameConfig {
   readonly timeLimitMs: number | null;
   /** Multiplayer: skor untuk menang. Solo: `null`. */
   readonly targetScore: number | null;
+  /** Tempo ronde; lihat `pace.ts`. Semua yang bukan Klasik 1.4.0 ke atas memakai 1. */
+  readonly pace: Pace;
 }
 
 /** Progres satu pemain. Di multiplayer, server menyimpan satu ScoreState per pemain. */
@@ -79,6 +83,10 @@ export interface BoardState {
   readonly chaosSeed: number;
   /** Waktu pengacakan papan berikutnya (hanya dipakai modifier `shuffle`). */
   readonly nextShuffleAtMs: number;
+  /** Pixel spesial yang baru terbuka dan akan jadi spawn berikutnya; `null` kalau tidak ada. */
+  readonly debut: PixelKind | null;
+  readonly bonusesPlayed: number;
+  readonly lastBonus: BonusKind | null;
 }
 
 /**
@@ -102,6 +110,8 @@ export interface GameState {
   readonly checkpoint: Checkpoint | null;
   /** Sisa continue di ronde ini. Selalu 0 di multiplayer. */
   readonly continuesLeft: number;
+  /** Babak bonus yang sedang berjalan; `null` saat permainan biasa. */
+  readonly bonus: BonusState | null;
 }
 
 export function soloConfig(overrides: Partial<GameConfig> = {}): GameConfig {
@@ -114,6 +124,7 @@ export function soloConfig(overrides: Partial<GameConfig> = {}): GameConfig {
     startingLives: SOLO_STARTING_LIVES,
     timeLimitMs: null,
     targetScore: null,
+    pace: 1,
     ...overrides,
   };
 }
@@ -132,6 +143,7 @@ export function multiplayerConfig(
     startingLives: MP_STARTING_LIVES,
     timeLimitMs: timeLimitSec * 1000,
     targetScore,
+    pace: 1,
     ...overrides,
   };
 }
@@ -180,12 +192,16 @@ export function createGameState({
       nextPixelSeq: 1,
       chaosSeed: seed,
       nextShuffleAtMs: CHAOS_SHUFFLE_INTERVAL_MS,
+      debut: null,
+      bonusesPlayed: 0,
+      lastBonus: null,
     },
     score: createScoreState(config.startingLives),
     checkpoint: null,
     // Continue adalah fitur solo. Di multiplayer, "mati lalu lanjut" tidak masuk
     // akal karena match-nya berjalan bersamaan untuk semua pemain.
     continuesLeft: supportsContinues(config) ? MAX_CONTINUES : 0,
+    bonus: null,
   };
 }
 
@@ -236,8 +252,8 @@ export function isAtMaxLevel(state: GameState): boolean {
 }
 
 /** Berapa warna target yang aktif di level tertentu. */
-export function targetColorCount(level: number): number {
-  return level >= DUAL_TARGET_FIRST_LEVEL ? 2 : 1;
+export function targetColorCount(level: number, pace: Pace = 1): number {
+  return level >= PACES[pace].dualTargetLevel ? 2 : 1;
 }
 
 /** True kalau warna ini salah satu warna target saat ini. */
@@ -310,8 +326,15 @@ export function continueFromCheckpoint(state: GameState): GameState {
     status: 'running',
     elapsedMs: state.elapsedMs,
     // `chaosSeed` dipertahankan supaya modifier chaos per level tidak berubah
-    // di tengah ronde hanya karena pemain memakai continue.
-    board: { ...fresh.board, level: checkpoint.level, chaosSeed: state.board.chaosSeed },
+    // di tengah ronde hanya karena pemain memakai continue. Hitungan babak
+    // bonusnya juga, supaya babak berikutnya tidak mundur jadi lebih mudah.
+    board: {
+      ...fresh.board,
+      level: checkpoint.level,
+      chaosSeed: state.board.chaosSeed,
+      bonusesPlayed: state.board.bonusesPlayed,
+      lastBonus: state.board.lastBonus,
+    },
     score: {
       ...fresh.score,
       score: checkpoint.score,

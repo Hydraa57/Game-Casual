@@ -7,6 +7,9 @@ import androidx.compose.ui.test.junit4.ComposeContentTestRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.pixelmatrix.engine.BonusKind
+import com.pixelmatrix.engine.BonusPhase
+import com.pixelmatrix.engine.Pixel
 import com.pixelmatrix.engine.PixelKind
 import com.pixelmatrix.game.data.MisiHarian
 import com.pixelmatrix.game.data.Mode
@@ -39,6 +42,16 @@ fun ComposeContentTestRule.potret(nama: String, alat: Alat, ms: Long = 1500, ten
 
 fun ComposeContentTestRule.potretSaja(nama: String) { onRoot().captureRoboImage("build/potret/$nama.png") }
 
+/** Mengetuk pixel ini sekarang memberi poin, juga di tengah babak bonus. */
+fun SesiSolo.tepat(p: Pixel): Boolean {
+    val babak = keadaan.bonus ?: return p.kind == PixelKind.GOLD || p.kind == PixelKind.LIFE || (p.kind == PixelKind.NORMAL && p.color in keadaan.board.targetColors)
+    return babak.phase(keadaan.elapsedMs) == BonusPhase.PLAY && when (babak.kind) {
+        BonusKind.GOLD_RAIN -> true
+        BonusKind.SWEEP -> p.color == babak.color
+        BonusKind.MEMORY -> p.id == babak.sequence[babak.hits]
+    }
+}
+
 /** Pemain bohongan yang lumayan jago: mengetuk pixel target tiap [jeda] ms. */
 fun SesiSolo.mainkan(detik: Float, jeda: Float = 380f, sampai: (SesiSolo) -> Boolean = { false }) {
     var t = 0f
@@ -48,11 +61,7 @@ fun SesiSolo.mainkan(detik: Float, jeda: Float = 380f, sampai: (SesiSolo) -> Boo
         t += 16f
         ketuk += 16f
         if (fase == Fase.PENJELASAN) tutupPenjelasan()
-        if (fase == Fase.MAIN && ketuk >= jeda) {
-            val s = keadaan
-            pixels.firstOrNull { it.kind == PixelKind.GOLD || it.kind == PixelKind.LIFE || (it.kind == PixelKind.NORMAL && it.color in s.board.targetColors) }
-                ?.let { sentuh(it.cell.row, it.cell.col); ketuk = 0f }
-        }
+        if (fase == Fase.MAIN && ketuk >= jeda) pixels.firstOrNull(::tepat)?.let { sentuh(it.cell.row, it.cell.col); ketuk = 0f }
     }
 }
 

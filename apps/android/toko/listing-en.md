@@ -22,7 +22,7 @@ Colored pixels pop up and fade away on an 8×8 board. You have one job: tap the 
 Every 5 correct taps in a row raise your score multiplier. One wrong tap and the combo is gone. Higher levels bring bombs, two targets at once, a board that shuffles itself, and targets written as words in the wrong ink.
 
 GAME MODES
-• Classic: keep going until you run out of lives
+• Classic: keep going until you run out of lives, with a bonus stage every three levels
 • Daily: 90 seconds on one board that is the same for everyone, new every day
 • Blitz 60: sixty seconds, no lives, all score
 • Duel: two players, two boards, one phone
@@ -56,5 +56,7 @@ Free, with a small ad banner on the home and results screens, never in the middl
 ## What's new (max 500)
 
 ```
-Chat in the lobby before the match starts. While you play together, you can now see everyone's ping, and who is lagging, AFK, offline, or out. There is now a small ad banner on the home and results screens.
+Classic is now fast from the very first second! More pixels, quicker levels, and a bonus stage every three levels: Gold Rain, Clean Sweep, and Memory Pads. Your lives are safe during bonus stages.
+
+The rules are new, so the Classic leaderboard starts from zero. Go take number 1.
 ```

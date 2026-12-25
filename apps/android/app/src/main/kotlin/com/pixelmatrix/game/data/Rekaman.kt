@@ -18,6 +18,8 @@ data class Rekaman(
     val detak: Int,
     /** Pasangan datar: selisih detak, lalu nomor pixel. Nomor 0 = lanjut dari checkpoint. */
     val aksi: List<Int>,
+    /** Aturan tempo yang dipakai; ronde dari aplikasi sebelum 1.4.0 tidak menulisnya. */
+    val tempo: Int = 1,
 ) {
     companion object {
         /** Ronde solo selalu maju sejauh ini tiap langkah, berapa pun kecepatan layarnya. */
@@ -44,7 +46,7 @@ class Perekam {
         terakhir = detak
     }
 
-    fun hasil(mode: Mode, seed: Int, hari: Long, detak: Int): Rekaman? =
+    fun hasil(mode: Mode, seed: Int, hari: Long, detak: Int, tempo: Int): Rekaman? =
         if (detak !in 1..Rekaman.DETAK_MAKS || aksi.size > Rekaman.AKSI_MAKS * 2) null
-        else Rekaman(mode, seed, hari, detak, aksi.toList())
+        else Rekaman(mode, seed, hari, detak, aksi.toList(), tempo)
 }

@@ -224,6 +224,21 @@ ID produknya tidak.
 
 Jangan mengetuk iklan sungguhan di HP sendiri. Untuk mencoba, pakai versi `uji`.
 
+## Yang berubah di 1.4.0 (tempo baru dan babak bonus)
+
+**Layanan akun harus tayang lebih dulu** (`pnpm --filter @pixelmatrix/accounts bundle`,
+lalu pasang `dist/` sebagai Edge Function `game`). Layanan yang lama menghitung
+ulang ronde 1.4.0 dengan aturan 1.3.0 dan menolaknya. Yang baru tetap menerima
+ronde 1.3.0. Server main bareng dan situsnya tidak berubah.
+
+Papan Klasik di 1.4.0 mulai dari nol. Papan lamanya tidak dihapus, dan masih
+dipakai aplikasi yang belum diperbarui.
+
+| Bagian | Jawaban |
+|---|---|
+| Content rating, Data safety, Ads | Tetap |
+| Listing | Salin ulang deskripsi lengkap dari `toko/listing-id.md` dan `listing-en.md` |
+
 ## Sebelum menekan kirim
 
 - [ ] Dicoba di HP Android sungguhan, termasuk satu match online lewat internet

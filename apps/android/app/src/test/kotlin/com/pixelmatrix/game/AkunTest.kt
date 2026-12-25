@@ -55,6 +55,8 @@ class AkunTest {
     @get:Rule val map = TemporaryFolder()
     private val tiruan = MockWebServer()
     private val diminta = CopyOnWriteArrayList<Pair<String, String>>()
+    /** Bagian sesudah tanda tanya dari tiap permintaan papan. */
+    private val papanDiminta = CopyOnWriteArrayList<String>()
     private val tugas = LinkedBlockingQueue<Runnable>()
     @Volatile private var jawab: (String) -> Pair<Int, String> = { 200 to """{"ok":true}""" }
     private lateinit var akun: Akun
@@ -65,6 +67,7 @@ class AkunTest {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 val jalur = request.url.encodedPath.removePrefix("/game/")
                 diminta += jalur to (request.body?.utf8().orEmpty())
+                if (jalur == "board") papanDiminta += request.url.query.orEmpty()
                 assertEquals("ap-southeast-1", request.headers["x-region"])
                 val (kode, isi) = jawab(jalur)
                 return MockResponse.Builder().code(kode).body(isi).build()
@@ -125,7 +128,7 @@ class AkunTest {
                     put("score", s.keadaan.score.score)
                     put("level", s.hasil!!.ronde.level)
                     putJsonObject("replay") {
-                        put("mode", mode.name.lowercase()); put("seed", r.seed); put("day", r.hari); put("ticks", r.detak)
+                        put("mode", mode.name.lowercase()); if (r.tempo != 1) put("pace", r.tempo); put("seed", r.seed); put("day", r.hari); put("ticks", r.detak)
                         putJsonArray("actions") { r.aksi.forEach { add(JsonPrimitive(it)) } }
                     }
                 }
@@ -155,8 +158,8 @@ class AkunTest {
             if (s.fase != Fase.MAIN || tunggu > 0) return@repeat
             val p = s.pixels.firstOrNull { p ->
                 if (s.umur(p) < reaksi) false
-                else if (salah) p.kind == PixelKind.NORMAL && p.color !in s.keadaan.board.targetColors
-                else p.kind == PixelKind.GOLD || p.kind == PixelKind.LIFE || (p.kind == PixelKind.NORMAL && p.color in s.keadaan.board.targetColors)
+                else if (salah) p.kind == PixelKind.NORMAL && !s.tepat(p)
+                else s.tepat(p)
             } ?: return@repeat
             s.sentuh(p.cell.row, p.cell.col)
             tunggu = acak.nextInt(260, 720).toFloat()
@@ -237,6 +240,32 @@ class AkunTest {
         akun.peringkatDilihat(Mode.KLASIK)
         assertEquals(false, akun.peringkatTerbaik()!!.second.turun)
         assertNull("papan minggu lalu tidak dipajang lagi", akun.peringkatTerbaik(sampai + 1))
+    }
+
+    @Test fun `diperbarui dari 1_3_0 - papan Klasik mulai dari nol, ronde lama yang tertunda tetap sampai ke papannya`() {
+        val sampai = System.currentTimeMillis() + 90_000_000
+        // Persis bentuk yang ditulis 1.3.0: belum ada `tempo` maupun `musim`.
+        File(map.root, "akun.json").writeText(
+            """{"kunci":"pma_abc","pemain":{"id":"1","name":"Bimo","avatar":"fox"},
+              "antre":[{"rekaman":{"mode":"KLASIK","seed":7,"hari":20000,"detak":500,"aksi":[30,1]},"skor":90}],
+              "peringkat":{"KLASIK":{"peringkat":1,"sampai":$sampai},"KILAT":{"peringkat":4,"sampai":$sampai}}}""",
+        )
+        jawab = { if (it == "board") 200 to isiPapan(12, 3, sampai = sampai) else server(it) }
+        akun = buka()
+        assertNull(akun.peringkatDi(Mode.KLASIK))
+        assertEquals(4, akun.peringkatDi(Mode.KILAT))
+
+        // Ronde tempo baru tidak menggusur ronde lama yang belum terkirim: papannya beda.
+        akun.catatRonde(rekaman().copy(tempo = 2), 300)
+        tunggu { !akun.adaTertunda && akun.peringkatDi(Mode.KLASIK) != null }
+        val (lama, baru) = diminta.filter { it.first == "scores" }.map { it.second }
+        assertTrue(lama, "pace" !in lama)
+        assertTrue(baru, "\"pace\":2" in baru)
+        assertEquals("mode=klasik&pace=2", papanDiminta.first())
+
+        // Sekali saja: peringkat baru tidak ikut hilang saat aplikasinya dibuka lagi.
+        tunggu { "\"musim\":2" in File(map.root, "akun.json").readText() && "KLASIK" in File(map.root, "akun.json").readText().substringAfter("peringkat") }
+        assertEquals(3, buka().peringkatDi(Mode.KLASIK))
     }
 
     @Test fun `ronde yang ditolak dibuang, bukan dikirim terus`() {

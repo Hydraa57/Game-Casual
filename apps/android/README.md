@@ -30,8 +30,10 @@ pnpm --filter @pixelmatrix/game-server exec tsx ../android/engine/scripts/rekam-
 cd apps/android && ./gradlew :engine:test
 ```
 
-Tempo mode Klasik sengaja sama dengan web. Mode yang hanya ada di sini (Harian,
-Kilat, Duel) memakai `spawnCrowdFactor` sendiri di `SesiSolo.kt` dan `Duel.kt`.
+Mode Klasik memakai tempo 2 sejak 1.4.0, lebih rapat dari versi web dan dengan
+babak bonus (`Pace.kt`, `Bonus.kt`; alasannya di `docs/GAME-DESIGN.md` 4.4). Mode
+yang hanya ada di sini (Harian, Kilat, Duel) memakai tempo 1 dengan
+`spawnCrowdFactor` sendiri di `SesiSolo.kt` dan `Duel.kt`.
 
 ## Perintah
 

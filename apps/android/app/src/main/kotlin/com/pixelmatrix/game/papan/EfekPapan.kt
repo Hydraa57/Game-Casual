@@ -29,6 +29,16 @@ interface SumberPapan {
     fun umur(p: Pixel): Float
     fun sisa(p: Pixel): Float
     fun sembunyikanSimbol(p: Pixel): Boolean
+    /** Terisi selama babak "ingat pola"; papannya lalu digambar sebagai sembilan petak besar. */
+    val petak: PetakPola? get() = null
+}
+
+/** Sembilan petak 2x2 sel dengan sela satu sel, dan nyalanya masing-masing. */
+class PetakPola {
+    val nyala = FloatArray(9)
+    var warna = 0
+
+    fun redupkan(dt: Float) { for (i in nyala.indices) nyala[i] = max(0f, nyala[i] - dt * 4.5f) }
 }
 
 /**
@@ -370,8 +380,8 @@ class EfekPapan(private val n: Int) {
         k.drawBitmap(b, matriks, catUbin)
     }
 
-    fun gambarUbin(k: Canvas, s: Float, tepi: Int, sumber: SumberPapan, dt: Float, bitmap: (Pixel) -> Bitmap) {
-        val hidup = sumber.pixels
+    fun gambarUbin(k: Canvas, s: Float, tepi: Int, sumber: SumberPapan, dt: Float, tanpaPixel: Boolean = false, bitmap: (Pixel) -> Bitmap) {
+        val hidup = if (tanpaPixel) emptyList() else sumber.pixels
         for (p in hidup) {
             val umur = sumber.umur(p)
             val sisa = sumber.sisa(p)
@@ -406,6 +416,29 @@ class EfekPapan(private val n: Int) {
                 PERGI_PUDAR -> tempel(k, b, tepi, s, g.x, g.y, 0.8f * (1f - t), 0f, 0.35f * (1f - t))
                 else -> tempel(k, b, tepi, s, g.x, g.y, 1f, g.putar, min(1f, (1f - t) * 2.5f))
             }
+        }
+    }
+
+    fun gambarPetak(k: Canvas, s: Float, petak: PetakPola, dasar: Int) {
+        val r = s * 0.42f
+        val jarak = s * 0.06f
+        for (i in petak.nyala.indices) {
+            val nyala = petak.nyala[i]
+            val x = i % 3 * 3 * s
+            val y = i / 3 * 3 * s
+            val besar = if (kurangiGerak) 0f else nyala * s * 0.07f
+            val kiri = x + jarak - besar
+            val atas = y + jarak - besar
+            val kanan = x + 2 * s - jarak + besar
+            val bawah = y + 2 * s - jarak + besar
+            val isi = campur(campur(dasar, petak.warna, 0.3f), terang(petak.warna, 0.25f), nyala)
+            cat.color = campur(isi, 0xFF000000.toInt(), 0.35f)
+            k.drawRoundRect(kiri, atas + s * 0.1f, kanan, bawah + s * 0.1f, r, r, cat)
+            cat.color = isi
+            k.drawRoundRect(kiri, atas, kanan, bawah, r, r, cat)
+            // Kilap di sisi atas, seperti pixel lainnya.
+            cat.color = denganAlpha(-1, 0.1f + 0.35f * nyala)
+            k.drawRoundRect(kiri + s * 0.2f, atas + s * 0.16f, kanan - s * 0.2f, atas + s * 0.42f, s * 0.13f, s * 0.13f, cat)
         }
     }
 

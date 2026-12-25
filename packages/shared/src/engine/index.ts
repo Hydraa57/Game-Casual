@@ -7,6 +7,24 @@ export {
   isChaosLevel,
 } from './chaos';
 
+export {
+  BONUS_KINDS,
+  BONUS_READY_MS,
+  BONUS_RESULT_MS,
+  bonusPhase,
+  litPad,
+  MEMORY_LIT_MS,
+  MEMORY_PADS,
+  MEMORY_STEP_MS,
+  RAIN_DURATION_MS,
+  SWEEP_DURATION_MS,
+  SWEEP_MISS_COST_MS,
+} from './bonus';
+export type { BonusKind, BonusPhase, BonusState } from './bonus';
+
+export { clicksInLevel, clicksToReach, PACES } from './pace';
+export type { Pace, PaceRules } from './pace';
+
 export { applyClick } from './click';
 export type { ClickResult } from './click';
 
@@ -32,6 +50,7 @@ export {
   isMaxCurveLevel,
   levelFor,
   lifetimeMs,
+  paceCrowd,
   spawnIntervalMs,
 } from './difficulty';
 

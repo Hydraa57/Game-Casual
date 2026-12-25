@@ -57,7 +57,11 @@ private data class Simpanan(
     val pemain: PemainAkun? = null,
     val antre: List<Kiriman> = emptyList(),
     val peringkat: Map<Mode, PosisiPeringkat> = emptyMap(),
+    /** Papan Klasik mulai dari nol di 1.4.0; posisi yang diingat dari sebelumnya tidak berlaku lagi. */
+    val musim: Int = 1,
 )
+
+private const val MUSIM = 2
 
 /** Nasib ronde terakhir di papan peringkat, untuk layar hasil. */
 sealed interface Posisi {
@@ -122,12 +126,14 @@ class Akun(
     // -------------------------------------------------------------- simpanan
 
     private fun baca(): Simpanan = try {
-        json.decodeFromString<Simpanan>(berkas.readFully().decodeToString())
+        json.decodeFromString<Simpanan>(berkas.readFully().decodeToString()).let {
+            if (it.musim >= MUSIM) it else it.copy(peringkat = it.peringkat - Mode.KLASIK, musim = MUSIM)
+        }
     } catch (_: java.io.FileNotFoundException) {
-        Simpanan()
+        Simpanan(musim = MUSIM)
     } catch (e: Exception) {
         Log.w("PixelMatrix", "akun tidak terbaca", e)
-        Simpanan()
+        Simpanan(musim = MUSIM)
     }
 
     private fun simpan(baru: Simpanan) {
@@ -181,7 +187,7 @@ class Akun(
 
     private inline fun <reified T> JsonObject.ambil(nama: String): T = json.decodeFromJsonElement<T>(this[nama] ?: JsonNull)
 
-    private fun lupakan() = simpan(Simpanan(antre = simpanan.antre))
+    private fun lupakan() = simpan(Simpanan(antre = simpanan.antre, musim = MUSIM))
 
     // ------------------------------------------------------------------ akun
 
@@ -237,7 +243,7 @@ class Akun(
         minta("POST", "delete") { b ->
             when (b) {
                 is Balasan.Gagal -> balas(b)
-                is Balasan.Sukses -> { posisi = null; simpan(Simpanan()); balas(Balasan.Sukses(Unit)) }
+                is Balasan.Sukses -> { posisi = null; simpan(Simpanan(musim = MUSIM)); balas(Balasan.Sukses(Unit)) }
             }
         }
     }
@@ -247,7 +253,8 @@ class Akun(
     // ------------------------------------------------------------- peringkat
 
     fun papan(mode: Mode, sepanjangMasa: Boolean, hari: Long, balas: (Balasan<IsiPapan>) -> Unit): Call {
-        val tanya = "board?mode=${mode.name.lowercase()}" + if (mode == Mode.HARIAN) "&day=$hari" else if (sepanjangMasa) "&period=all" else ""
+        val tanya = "board?mode=${mode.name.lowercase()}" + (if (mode == Mode.KLASIK) "&pace=2" else "") +
+            if (mode == Mode.HARIAN) "&day=$hari" else if (sepanjangMasa) "&period=all" else ""
         return minta("GET", tanya) { b ->
             when (b) {
                 is Balasan.Gagal -> balas(b)
@@ -299,7 +306,7 @@ class Akun(
         kirimTertunda()
     }
 
-    private fun samaPapan(a: Rekaman, b: Rekaman) = a.mode == b.mode && (a.mode != Mode.HARIAN || a.hari == b.hari)
+    private fun samaPapan(a: Rekaman, b: Rekaman) = a.mode == b.mode && a.tempo == b.tempo && (a.mode != Mode.HARIAN || a.hari == b.hari)
 
     /** Kirim yang tertinggal, satu per satu. Aman dipanggil kapan saja. */
     fun kirimTertunda() {
@@ -310,6 +317,7 @@ class Akun(
         val isi = buildJsonObject {
             putJsonObject("replay") {
                 put("mode", r.mode.name.lowercase())
+                if (r.tempo != 1) put("pace", r.tempo)
                 put("seed", r.seed)
                 put("day", r.hari)
                 put("ticks", r.detak)

@@ -1,5 +1,7 @@
-import { ALL_COLORS, STROOP_FIRST_LEVEL } from '../constants/index';
+import { ALL_COLORS } from '../constants/index';
 import type { Color } from '../types/index';
+import { PACES } from './pace';
+import type { Pace } from './pace';
 import { nextRandom } from './rng';
 
 /**
@@ -22,8 +24,8 @@ import { nextRandom } from './rng';
  * disampaikan ke pemain. Itu sebabnya mode ini aman untuk multiplayer papan
  * rebutan tanpa satu pun perubahan di resolusi klik.
  */
-export function isStroopActive(level: number): boolean {
-  return level >= STROOP_FIRST_LEVEL;
+export function isStroopActive(level: number, pace: Pace = 1): boolean {
+  return level >= PACES[pace].stroopLevel;
 }
 
 /**
